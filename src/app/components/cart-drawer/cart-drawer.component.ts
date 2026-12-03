@@ -1,3 +1,4 @@
+import { mensajeApi } from '../../services/api.service';
 import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -202,8 +203,8 @@ export class CartDrawerComponent {
   readonly tipoEntrega = signal<TipoEntrega>('delivery');
   readonly isSubmitting = signal<boolean>(false);
 
-  direccionEntrega = 'Av. Pardo 450, Dpto 602, Miraflores';
-  numeroMesa = 'Mesa 4';
+  direccionEntrega = '';
+  numeroMesa = '';
   notasPedido = '';
 
   constructor(
@@ -215,7 +216,7 @@ export class CartDrawerComponent {
     private router: Router
   ) {}
 
-  checkout(): void {
+  async checkout(): Promise<void> {
     if (this.cart.items().length === 0 || this.isSubmitting()) return;
 
     const user = this.auth.currentUser();
@@ -231,23 +232,28 @@ export class CartDrawerComponent {
       return;
     }
 
-    this.isSubmitting.set(true);
+    const direccion = this.direccionEntrega.trim() || user.direccion;
+    const mesa = this.numeroMesa.trim();
+    if ((this.tipoEntrega() === 'delivery' && !direccion) || (this.tipoEntrega() === 'salon' && !mesa)) {
+      this.notification.warning('Completa la entrega', 'Indica la dirección de delivery o el número de mesa.');
+      return;
+    }
 
-    setTimeout(() => {
-      const pedido = this.pedidosService.crearPedido({
+    this.isSubmitting.set(true);
+    try {
+      const pedido = await this.pedidosService.crearPedido({
         idCliente,
         clienteNombre: `${user.nombre} ${user.apellido}`,
         clienteTelefono: user.telefono || '',
-        clienteDireccion: this.tipoEntrega() === 'delivery' ? this.direccionEntrega : undefined,
+        clienteDireccion: this.tipoEntrega() === 'delivery' ? direccion : undefined,
         tipoEntrega: this.tipoEntrega(),
-        mesa: this.tipoEntrega() === 'salon' ? this.numeroMesa : undefined,
+        mesa: this.tipoEntrega() === 'salon' ? mesa : undefined,
         notas: this.notasPedido,
         detalles: this.cart.toDetallesPedido(),
         origen: 'web'
       });
 
       this.cart.clear();
-      this.isSubmitting.set(false);
       this.closeDrawer.emit();
 
       this.notification.success(
@@ -256,6 +262,10 @@ export class CartDrawerComponent {
       );
 
       this.router.navigate(['/mis-pedidos']);
-    }, 400);
+    } catch (error) {
+      this.notification.error('No pudimos enviar tu pedido', mensajeApi(error));
+    } finally {
+      this.isSubmitting.set(false);
+    }
   }
 }

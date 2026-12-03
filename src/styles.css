@@ -80,3 +80,95 @@
 .custom-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(143, 111, 108, 0.5);
 }
+
+/* Restaurant storefront */
+.wok-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(38rem, 72svh, 51rem);
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  background: #1c0c09;
+  color: #fff4df;
+}
+.wok-hero__photo,
+.wok-hero__veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.wok-hero__photo {
+  object-fit: cover;
+  object-position: 62% 50%;
+}
+.wok-hero__veil {
+  background: linear-gradient(90deg, rgba(22, 8, 6, .94), rgba(22, 8, 6, .72) 33%, transparent 74%),
+    linear-gradient(0deg, rgba(22, 8, 6, .65), transparent 32%);
+}
+.wok-hero__layout {
+  width: min(100% - 3rem, 84rem);
+  margin: 0 auto;
+  padding: 5rem 0;
+}
+.wok-hero__content { max-width: 35rem; }
+.wok-hero__origin {
+  margin-bottom: 1.6rem;
+  color: #efbd82;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.wok-hero h1 {
+  margin: 0;
+  font-family: Georgia, Cambria, serif;
+  font-size: clamp(4.2rem, 9vw, 8rem);
+  font-weight: 400;
+  letter-spacing: -.072em;
+  line-height: .87;
+}
+.wok-hero h1 em { color: #efbd82; }
+.wok-hero__lede {
+  margin-top: 1.5rem;
+  color: #f2dcc8;
+  max-width: 27rem;
+  line-height: 1.65;
+}
+.wok-hero__actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 2rem; }
+.wok-hero__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  padding: .85rem 1.2rem;
+  min-height: 48px;
+  border: 1px solid #ad7761;
+  border-radius: 7px;
+  background: #2e120f;
+  color: #fff4df;
+  font-weight: 750;
+  transition: background-color .18s ease, color .18s ease;
+}
+.wok-hero__action:hover { background: #54271d; }
+.wok-hero__action--menu { color: #29130c; background: #efbd82; border-color: #efbd82; }
+.wok-hero__action--menu:hover { background: #ffdaa9; }
+.wok-hero__action:focus-visible { outline: 2px solid #fff4df; outline-offset: 4px; }
+.wok-hero__caption {
+  position: absolute;
+  bottom: 1.6rem;
+  right: max(1.5rem, calc((100% - 84rem) / 2));
+  color: #fff4df;
+  text-transform: uppercase;
+  font-size: .65rem;
+  letter-spacing: .2em;
+}
+@media (max-width: 640px) {
+  .wok-hero { min-height: 37rem; align-items: end; }
+  .wok-hero__layout { padding: 12rem 0 3.5rem; }
+  .wok-hero__photo { object-position: 68% 50%; }
+  .wok-hero__veil { background: linear-gradient(0deg, #190a07 3%, rgba(25, 10, 7, .84) 27%, rgba(25, 10, 7, .56) 57%, transparent 82%); }
+  .wok-hero__caption { display: none; }
+}

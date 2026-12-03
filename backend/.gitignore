@@ -1,0 +1,24 @@
+# Dependencias
+node_modules/
+
+# Build
+dist/
+
+# Entorno
+.env
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Tests
+coverage/
+
+# Prisma
+prisma/dev.db
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  interpretarPedido, tokenizarPedido, claveFonetica, similitud,
+  interpretarEntrega, interpretarPedido, tokenizarPedido, claveFonetica, similitud,
   UMBRAL_ALTO, UMBRAL_MEDIO, ResultadoInterpretacion
 } from './interprete-pedido.util';
 import { Producto } from '../models/producto.model';
@@ -191,4 +191,12 @@ test('platos pausados no se agregan ni se sugieren, y se informan', () => {
 
 test('"para la mesa 4 un aeropuerto" no confunde el número de mesa con una cantidad de plato', () => {
   assert.deepEqual(resumen('para la mesa 4 un aeropuerto'), { 4: 1 });
+});
+
+test('Mei reconoce recojo, delivery y salón sin confundir la mesa con la cantidad', () => {
+  assert.deepEqual(interpretarEntrega('dos chaufas especiales para recoger'), { tipoEntrega: 'recojo' });
+  assert.deepEqual(interpretarEntrega('un chaufa a domicilio'), { tipoEntrega: 'delivery' });
+  assert.deepEqual(interpretarEntrega('para la mesa 4 un aeropuerto'), { tipoEntrega: 'salon', mesa: 'mesa 4' });
+  assert.deepEqual(interpretarEntrega('para llevar, mejor en el salón'), { tipoEntrega: 'salon', mesa: undefined });
+  assert.equal(interpretarEntrega('un pollo tipa kay'), undefined);
 });

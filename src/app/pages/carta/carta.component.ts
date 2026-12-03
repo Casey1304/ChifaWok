@@ -16,19 +16,13 @@ import { filtrarProductos } from '../../utils/filtros.util';
     <div class="min-h-screen bg-background pb-20">
       
       <!-- HEADER BANNER -->
-      <div class="bg-surface border-b border-outline-variant/30 py-8 px-4 sm:px-6 lg:px-8">
+      <div class="bg-[#351811] text-[#fff4df] border-b border-[#613528] py-8 px-4 sm:px-6 lg:px-8">
         <div class="max-w-[1440px] mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-primary">Nuestra Oferta Gastronómica</span>
-              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-black">
-                Wok Hei en Vivo
-              </span>
-            </div>
-            <h1 class="font-display-lg text-3xl font-black text-on-surface tracking-tight mt-1">
-              Carta Completa Chifa Wok
+            <h1 class="font-display-lg text-4xl font-black text-[#fff4df] tracking-tight mt-1">
+              La carta
             </h1>
-            <p class="text-xs text-on-surface-variant mt-1">
+            <p class="text-sm text-[#f1c59a] mt-2">
               Selecciona tus platillos o activa a Mei para pedir con la voz.
             </p>
           </div>
@@ -42,7 +36,7 @@ import { filtrarProductos } from '../../utils/filtros.util';
               (ngModelChange)="searchTerm.set($event)"
               placeholder="Buscar chaufa, tallarín, wantán..."
               aria-label="Buscar platos en la carta"
-              class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-outline-variant/60 focus:border-primary focus:outline-hidden bg-surface-container-low text-xs sm:text-sm font-medium"
+              class="w-full text-on-surface pl-10 pr-10 py-2.5 rounded-xl border border-outline-variant/60 focus:border-primary focus:outline-hidden bg-surface-container-low text-xs sm:text-sm font-medium"
             />
             <button
               *ngIf="searchTerm()"
@@ -106,8 +100,14 @@ import { filtrarProductos } from '../../utils/filtros.util';
           </button>
         </div>
 
+        <div *ngIf="productosService.cargando()" role="status" class="p-10 text-center">Cargando la carta…</div>
+        <div *ngIf="productosService.error()" role="alert" class="rounded-xl border border-red-200 bg-red-50 p-5 text-red-900">
+          <p>{{ productosService.error() }}</p>
+          <button type="button" class="mt-2 font-bold underline" (click)="productosService.loadProductos()">Volver a intentar</button>
+        </div>
+
         <!-- Empty State -->
-        <div *ngIf="filteredProductos().length === 0" class="p-12 text-center rounded-2xl bg-surface border border-outline-variant/30 my-8">
+        <div *ngIf="!productosService.cargando() && !productosService.error() && filteredProductos().length === 0" class="p-12 text-center rounded-2xl bg-surface border border-outline-variant/30 my-8">
           <span class="material-symbols-outlined text-6xl text-outline-variant/50 mb-3">search_off</span>
           <h3 class="font-headline-md text-lg font-bold text-on-surface">
             {{ searchTerm().trim() ? 'No encontramos platos con "' + searchTerm().trim() + '"' : 'No hay platos disponibles en esta categoría' }}
@@ -135,6 +135,7 @@ import { filtrarProductos } from '../../utils/filtros.util';
               <img
                 [src]="prod.imagen"
                 [alt]="prod.nombre"
+                loading="lazy" decoding="async"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-black text-xs shadow-xs">

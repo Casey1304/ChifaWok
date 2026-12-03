@@ -1,3 +1,4 @@
+import { mensajeApi } from '../../services/api.service';
 import { Component, ElementRef, ViewChild, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +17,7 @@ import { NotificationService } from '../../services/notification.service';
   template: `
     <div
       *ngIf="voice.isModalOpen()"
+      (keydown.escape)="voice.closeModal()"
       class="fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-300"
     >
       <!-- Backdrop -->
@@ -25,7 +27,7 @@ import { NotificationService } from '../../services/notification.service';
       ></div>
 
       <!-- Modal Card -->
-      <div class="glass-overlay w-full max-w-2xl rounded-2xl shadow-2xl relative flex flex-col overflow-hidden animate-[fadeInUp_0.35s_ease-out] border border-white/60 bg-surface/95 max-h-[90vh]">
+      <div role="dialog" aria-modal="true" aria-label="Asistente Mei" class="glass-overlay w-full max-w-2xl rounded-2xl shadow-2xl relative flex flex-col overflow-hidden animate-[fadeInUp_0.35s_ease-out] border border-white/60 bg-surface/95 max-h-[90vh]">
         
         <!-- Top Bar -->
         <div class="flex items-center justify-between p-4 sm:p-5 border-b border-surface-variant/40 bg-surface-container-low/40">
@@ -63,18 +65,18 @@ import { NotificationService } from '../../services/notification.service';
                   }"
                 >
                   {{
-                    voice.voiceState() === 'listening' ? '🎙️ Escuchando...' :
+                    voice.voiceState() === 'listening' ? 'Escuchando…' :
                     voice.voiceState() === 'speaking' ? '🔊 Hablando...' :
                     voice.voiceState() === 'processing' ? '⚡ Interpretando...' :
                     voice.voiceState() === 'ready_to_confirm' ? '✓ Listo para confirmar' :
                     voice.voiceState() === 'identified' ? '✓ Producto identificado' :
                     voice.voiceState() === 'registered' ? '✅ Pedido registrado' :
                     voice.voiceState() === 'clarification' ? '❓ Necesita aclaración' :
-                    voice.voiceState() === 'error' ? '⚠️ Aviso' : 'En línea (es-PE)'
+                    voice.voiceState() === 'error' ? '⚠️ Aviso' : 'Español · Perú'
                   }}
                 </span>
               </div>
-              <p class="text-[11px] text-on-surface-variant">Inteligencia Artificial para pedidos rápidos al Wok</p>
+              <p class="text-[11px] text-on-surface-variant">Pedidos por voz o por escrito</p>
             </div>
           </div>
 
@@ -343,22 +345,46 @@ import { NotificationService } from '../../services/notification.service';
                 <span class="block text-xs text-on-surface-variant">Total del Pedido:</span>
                 <p class="font-display-lg text-lg font-black text-primary">S/ {{ order.total.toFixed(2) }}</p>
               </div>
-              <div class="text-right text-[11px] text-on-surface-variant">
-                <span>Modalidad: <strong>{{ order.tipoEntrega | titlecase }}</strong></span>
+              <div class="text-right text-xs text-on-surface-variant">
+                <label for="mei-modalidad" class="block mb-1 font-semibold">Modalidad</label>
+                <select id="mei-modalidad" [ngModel]="order.tipoEntrega" [disabled]="confirmando"
+                  (ngModelChange)="voice.editarEntrega({ tipoEntrega: $event })"
+                  class="rounded-lg border border-outline-variant bg-surface px-3 py-2">
+                  <option value="recojo">Para recoger</option>
+                  <option value="delivery">Delivery</option>
+                  <option value="salon">En salón</option>
+                </select>
               </div>
             </div>
+            <label *ngIf="order.tipoEntrega === 'salon'" class="block text-xs font-bold">
+              Mesa
+              <input type="text" [ngModel]="order.mesa || ''"
+                (ngModelChange)="voice.editarEntrega({ mesa: $event })"
+                class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-2" />
+            </label>
+            <label *ngIf="order.tipoEntrega === 'delivery' && esComensal()" class="block text-xs font-bold">
+              Dirección de delivery
+              <input type="text" [ngModel]="order.direccion ?? direccionCuenta()"
+                (ngModelChange)="voice.editarEntrega({ direccion: $event })"
+                class="mt-1 w-full rounded-lg border border-outline-variant bg-surface px-3 py-2" />
+            </label>
           </div>
         </div>
 
         <!-- Controls & Text Fallback Input -->
         <div class="p-4 border-t border-surface-variant/40 bg-surface-container-low/70 space-y-3 shrink-0">
           
-          <!-- Text input fallback -->
+          <div *ngIf="!voice.transcript()" class="flex flex-wrap gap-2">
+            <button type="button" (click)="usarEjemplo('Dos chaufas especiales y una Inka Kola de litro')" class="rounded-full border border-outline-variant/60 px-3 py-1.5 text-xs font-semibold hover:border-primary">Chaufa + Inka Kola</button>
+            <button type="button" (click)="usarEjemplo('Un pollo tipa kay para recoger')" class="rounded-full border border-outline-variant/60 px-3 py-1.5 text-xs font-semibold hover:border-primary">Tipa kay para recoger</button>
+          </div>
           <form (ngSubmit)="sendManualText()" class="flex items-center gap-2">
             <input
               type="text"
               [(ngModel)]="manualInputText"
               name="manualText"
+              aria-label="Escribe tu pedido a Mei"
+              maxlength="280"
               placeholder="O escribe tu pedido aquí (ej: 1 chaufa especial y wantanes)..."
               class="flex-1 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-outline-variant/60 focus:border-primary focus:outline-hidden bg-surface"
             />
@@ -367,6 +393,7 @@ import { NotificationService } from '../../services/notification.service';
               [disabled]="!manualInputText.trim()"
               class="px-3.5 py-2.5 rounded-xl bg-surface-container-highest hover:bg-surface-container text-on-surface text-xs font-bold transition-all disabled:opacity-40"
               title="Enviar texto a Mei"
+              aria-label="Enviar a Mei"
             >
               <span class="material-symbols-outlined text-base">send</span>
             </button>
@@ -387,7 +414,7 @@ import { NotificationService } from '../../services/notification.service';
             <button
               type="button"
               (click)="toggleListening()"
-              [disabled]="!voice.isBrowserSupported()"
+              [disabled]="!voice.isBrowserSupported() || voice.solicitandoEscucha() || confirmando"
               [title]="voice.isBrowserSupported() ? 'Hablar con Mei' : 'Reconocimiento de voz no disponible en este navegador'"
               class="w-full sm:w-auto px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               [ngClass]="voice.isListening() ? 'bg-red-600 hover:bg-red-700 text-white animate-pulse' : 'bg-tertiary-container hover:bg-tertiary text-white'"
@@ -395,7 +422,7 @@ import { NotificationService } from '../../services/notification.service';
               <span class="material-symbols-outlined text-lg">
                 {{ voice.isListening() ? 'mic_off' : 'mic' }}
               </span>
-              <span>{{ voice.isListening() ? 'Detener y Procesar' : (voice.transcript() ? 'Hablar de Nuevo' : 'Iniciar Escucha') }}</span>
+              <span>{{ voice.solicitandoEscucha() ? 'Activando micrófono…' : voice.isListening() ? 'Detener y procesar' : (voice.transcript() ? 'Hablar de nuevo' : 'Iniciar escucha') }}</span>
             </button>
 
             <div class="w-full sm:w-auto flex items-center justify-end gap-2">
@@ -414,7 +441,7 @@ import { NotificationService } from '../../services/notification.service';
                 [disabled]="confirmando || voice.isListening() || voice.dudas().length > 0 || !voice.interpretedOrder()!.items.length"
                 class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-surface-tint shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <span>Confirmar Pedido</span>
+                <span>{{ confirmando ? 'Enviando…' : 'Confirmar pedido' }}</span>
                 <span class="material-symbols-outlined text-sm">check_circle</span>
               </button>
             </div>
@@ -468,13 +495,22 @@ export class VoiceModalComponent {
     return this.clientesService.idClienteDeUsuario(this.auth.currentUser()) !== null;
   }
 
+  direccionCuenta(): string {
+    return this.auth.currentUser()?.direccion ?? '';
+  }
+
+  usarEjemplo(texto: string): void {
+    this.manualInputText = texto;
+    this.sendManualText();
+  }
+
   sendManualText(): void {
     if (!this.manualInputText.trim()) return;
     this.voice.processManualText(this.manualInputText);
     this.manualInputText = '';
   }
 
-  confirmOrder(): void {
+  async confirmOrder(): Promise<void> {
     const order = this.voice.interpretedOrder();
     if (!order || order.items.length === 0 || this.voice.dudas().length > 0 || this.confirmando || this.voice.isListening()) return;
 
@@ -492,6 +528,12 @@ export class VoiceModalComponent {
       return;
     }
 
+    const direccion = (order.direccion ?? this.direccionCuenta()).trim();
+    const mesa = order.mesa?.trim();
+    if ((order.tipoEntrega === 'delivery' && !direccion) || (order.tipoEntrega === 'salon' && !mesa)) {
+      this.notification.warning('Completa la modalidad', 'Indica tu dirección de delivery o número de mesa.');
+      return;
+    }
     this.confirmando = true;
 
     const detalles = order.items.map((i, idx) => ({
@@ -504,25 +546,26 @@ export class VoiceModalComponent {
       notas_especiales: order.notasGenerales
     }));
 
-    const nuevo = this.pedidosService.crearPedido({
-      idCliente,
-      clienteNombre: `${user.nombre} ${user.apellido}`,
-      clienteTelefono: user.telefono || '',
-      clienteDireccion: user.direccion,
-      tipoEntrega: order.tipoEntrega,
-      notas: order.notasGenerales,
-      detalles: detalles,
-      origen: 'voice_ai'
-    });
-
-    // Mei muestra el estado "Pedido registrado" y enlaza las sesiones de voz al pedido.
-    this.voice.marcarRegistrado(nuevo.codigo, nuevo.total);
-    this.confirmando = false;
-
-    this.notification.success(
-      '¡Pedido por Voz Registrado!',
-      `Mei envió tu orden ${nuevo.codigo} directo al Wok. Total: S/ ${nuevo.total.toFixed(2)}.`
-    );
+    try {
+      const nuevo = await this.pedidosService.crearPedido({
+        idCliente,
+        clienteNombre: [user.nombre, user.apellido].join(' '),
+        clienteTelefono: user.telefono || '',
+        clienteDireccion: order.tipoEntrega === 'delivery' ? direccion : undefined,
+        tipoEntrega: order.tipoEntrega,
+        mesa: order.tipoEntrega === 'salon' ? mesa : undefined,
+        notas: order.notasGenerales,
+        detalles,
+        origen: 'voice_ai',
+        sesionVoz: this.voice.datosParaRegistrarPedido(order)
+      });
+      this.voice.marcarRegistrado(nuevo.codigo, nuevo.total);
+      this.notification.success('Pedido registrado', 'Mei envió la orden ' + nuevo.codigo + ' a cocina.');
+    } catch (error) {
+      this.notification.error('No pudimos enviar tu pedido', mensajeApi(error));
+    } finally {
+      this.confirmando = false;
+    }
   }
 
   verMisPedidos(): void {

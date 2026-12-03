@@ -201,8 +201,8 @@ export class LoginComponent {
     private notification: NotificationService
   ) {
     this.loginForm = this.fb.group({
-      email: [DEMO_CREDENCIALES.ADMIN.email, [Validators.required, Validators.email]],
-      password: [DEMO_CREDENCIALES.ADMIN.password, [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required, Validators.minLength(PASSWORD_MIN_LENGTH)]],
       recordar: [true]
     });
   }
@@ -226,14 +226,13 @@ export class LoginComponent {
     );
   }
 
-  onSubmit(): void {
+  async onSubmit(): Promise<void> {
     if (this.loginForm.invalid || this.isSubmitting()) return;
 
     this.isSubmitting.set(true);
 
-    setTimeout(async () => {
+    try {
       const res = await this.auth.login(this.loginForm.value);
-      this.isSubmitting.set(false);
 
       if (res.success) {
         this.notification.success('Sesión Iniciada', res.message);
@@ -251,6 +250,8 @@ export class LoginComponent {
       } else {
         this.notification.error('Error de autenticación', res.message);
       }
-    }, 400);
+    } finally {
+      this.isSubmitting.set(false);
+    }
   }
 }

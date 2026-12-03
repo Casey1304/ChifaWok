@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: chifawok_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chifawok
+      POSTGRES_PASSWORD: chifawok_dev_pass
+      POSTGRES_DB: chifawok
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - chifawok_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chifawok -d chifawok']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: chifawok_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@chifawok.pe
+      PGADMIN_DEFAULT_PASSWORD: chifawok_dev_pass
+    ports:
+      - '5050:80'
+    depends_on:
+      - db
+
+volumes:
+  chifawok_pgdata:
