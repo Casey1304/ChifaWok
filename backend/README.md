@@ -60,6 +60,23 @@ con `npx prisma migrate resolve --applied 20261203000000_init` y continúa con
 
 ## Variables de entorno (`.env`)
 
+Para alojar Angular y NestJS juntos, usa `compose.production.yaml` desde la raíz.
+La aplicación sirve la web y la API en el puerto interno 3000. PostgreSQL guarda sus
+datos en el volumen `chifawok_postgres` y se conecta por la red interna de Compose.
+
+- Configura `CHIFAWOK_DB_PASSWORD` y `CHIFAWOK_JWT_SECRET` por separado con valores aleatorios
+  hexadecimales de al menos 32 bytes.
+- Opcionalmente, configura `CHIFAWOK_ADMIN_EMAIL` y `CHIFAWOK_ADMIN_PASSWORD` para crear
+  la cuenta administradora inicial. La contraseña debe tener de 16 a 72 bytes.
+- El servicio de migraciones prepara el esquema y carga la carta sin crear cuentas demo.
+- La prueba privada se sirve en `127.0.0.1:18080` por defecto. En Coolify, asocia el
+  dominio autorizado al servicio `app` y al puerto `3000`.
+- El servicio `respaldo` genera un `pg_dump` de la base completa en
+  `/mnt/backups/databases/chifawok`. Define `CHIFAWOK_BACKUP_DIR` para usar otra ruta.
+  El archivo contiene esquema, catálogo, usuarios, clientes, pedidos y sesiones
+  guardadas en la base. El código se conserva en Git y los secretos de Compose se
+  administran por separado.
+
 | Variable | Uso |
 |---|---|
 | `DATABASE_URL` | Cadena de conexion a PostgreSQL. |

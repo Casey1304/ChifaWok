@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { agregarCarta } from './agregar-carta';
+import { categorias, productos } from './catalogo-base';
 
 /**
  * Datos de demostracion para PostgreSQL, equivalentes a los que StorageService
@@ -15,14 +16,8 @@ async function main() {
   // ---------------------------------------------------------------------
   // Categorias
   // ---------------------------------------------------------------------
-  const categorias = await Promise.all(
-    [
-      { idCategoria: 1, nombre: 'Especialidades', slug: 'especialidades', descripcion: 'Recetas maestras del Wok con tecnica ancestral cantonesa y sazon criolla', icono: 'star' },
-      { idCategoria: 2, nombre: 'Chaufas', slug: 'chaufas', descripcion: 'Arroz al wok con fuego alto, sillao oriental, cebollita china y carnes selectas', icono: 'rice_bowl' },
-      { idCategoria: 3, nombre: 'Saltados', slug: 'saltados', descripcion: 'Cortes jugosos al wok flameados con pisco, cebolla morada, tomate y aji amarillo', icono: 'skillet' },
-      { idCategoria: 4, nombre: 'Sopas & Entradas', slug: 'sopas', descripcion: 'Wantanes crujientes, siu mai artesanal y caldos reconfortantes', icono: 'ramen_dining' },
-      { idCategoria: 5, nombre: 'Bebidas', slug: 'bebidas', descripcion: 'Refrescos tipicos, cervezas y gaseosas para acompanar tu banquete', icono: 'local_bar' },
-    ].map((c) =>
+  await Promise.all(
+    categorias.map((c) =>
       prisma.categoria.upsert({ where: { idCategoria: c.idCategoria }, create: c, update: c }),
     ),
   );
@@ -31,19 +26,6 @@ async function main() {
   // ---------------------------------------------------------------------
   // Productos (misma carta de 11 platos del seed del frontend)
   // ---------------------------------------------------------------------
-  const productos = [
-    { idProducto: 1, nombre: 'Arroz Chaufa Especial', descripcion: 'Una vibrante mezcla de arroz frito al wok con chancho asado al cilindro, lomo tierno, langostinos frescos, huevo y cebollita china, salteado a fuego rugiente.', precio: 32.0, stock: 45, idCategoria: 2, disponible: true, imagen: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80', destacado: true, porciones: 'Familiar (2 personas)', sinonimosVoz: ['chaufa especial', 'arroz chaufa', 'chaufa mixto', 'chaufa con todo'], tiempoPreparacionMin: 8, ventasMes: 412 },
-    { idProducto: 2, nombre: 'Pollo Tipa Kay', descripcion: 'Trozos de pechuga de pollo crocantes banados en nuestra salsa agridulce especial de tamarindo y pina golden, con ajonjoli tostado y durazno.', precio: 28.0, stock: 32, idCategoria: 1, disponible: true, imagen: 'https://images.unsplash.com/photo-1525755662778-989d0524087e?auto=format&fit=crop&w=800&q=80', destacado: true, porciones: 'Individual generoso', sinonimosVoz: ['tipakay', 'pollo agridulce', 'pollo con pina', 'tipa kay'], tiempoPreparacionMin: 10, ventasMes: 285 },
-    { idProducto: 3, nombre: 'Tallarin Saltado de Lomo', descripcion: 'Fideos gruesos de huevo salteados al wok con tiernas tiras de lomo fino, cebolla roja crujiente, tomates jugosos y reduccion de sillao y salsa de ostion.', precio: 35.0, stock: 28, idCategoria: 3, disponible: true, imagen: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=80', destacado: true, porciones: 'Individual generoso', sinonimosVoz: ['tallarin saltado', 'tallarines con lomo', 'saltado de fideos'], tiempoPreparacionMin: 9, ventasMes: 310 },
-    { idProducto: 4, nombre: 'Aeropuerto Familiar', descripcion: 'La combinacion definitiva: arroz chaufa y fideos salteados al wok con frijolito chino, pollo en cubos, chancho y cubierto con crujiente wantan frito.', precio: 30.0, stock: 40, idCategoria: 2, disponible: true, imagen: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80', destacado: true, porciones: 'Familiar', sinonimosVoz: ['aeropuerto', 'arroz aeropuerto', 'aeropuerto mixto', 'aeropuerto de pollo'], tiempoPreparacionMin: 11, ventasMes: 240 },
-    { idProducto: 5, nombre: 'Kam Lu Wantan Especial', descripcion: 'Wantanes crocantes artesanales rellenos de cerdo y langostino, coronados con pina, durazno, pollo, langostinos y lomo banados en salsa agridulce de la casa.', precio: 38.0, stock: 18, idCategoria: 1, disponible: true, imagen: 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: 'Familiar', sinonimosVoz: ['kam lu wantan', 'wantan agridulce', 'kamlu'], tiempoPreparacionMin: 12, ventasMes: 195 },
-    { idProducto: 6, nombre: 'Pollo Chi Jau Kay', descripcion: 'Pechuga deshuesada crujiente cubierta con aromatica salsa de ostion, canela china, cebollita china y pimiento rojo.', precio: 29.0, stock: 25, idCategoria: 1, disponible: true, imagen: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: 'Individual', sinonimosVoz: ['chijaukay', 'pollo chi jau kay', 'chi jau kai'], tiempoPreparacionMin: 10, ventasMes: 215 },
-    { idProducto: 7, nombre: 'Sopa Wantan Especial', descripcion: 'Caldo reconfortante de gallina y kion con wantanes rellenos de cerdo y langostinos, col china, fideos de arroz, chancho asado y huevo de codorniz.', precio: 22.0, stock: 20, idCategoria: 4, disponible: true, imagen: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: 'Tazon grande', sinonimosVoz: ['sopa wantan', 'sopa wantan especial', 'sopa chifa'], tiempoPreparacionMin: 7, ventasMes: 198 },
-    { idProducto: 8, nombre: 'Wantan Frito Clasico (12 unidades)', descripcion: 'Crujientes wantanes dorados al instante acompanados de generosa salsa de tamarindo casera.', precio: 16.0, stock: 60, idCategoria: 4, disponible: true, imagen: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: '12 unidades', sinonimosVoz: ['wantan frito', 'wantanes', 'docena de wantanes'], tiempoPreparacionMin: 5, ventasMes: 520 },
-    { idProducto: 9, nombre: 'Siu Mai Artesanal al Vapor (6 unidades)', descripcion: 'Bocaditos al vapor rellenos de carne de cerdo magra, langostinos finamente picados y hongos shiitake con un toque de aceite de ajonjoli.', precio: 18.0, stock: 30, idCategoria: 4, disponible: true, imagen: 'https://images.unsplash.com/photo-1576618148400-f54bed99fcfd?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: '6 unidades', sinonimosVoz: ['siu mai', 'shiu mai', 'dim sum'], tiempoPreparacionMin: 8, ventasMes: 140 },
-    { idProducto: 10, nombre: 'Inka Kola 1L (Helada)', descripcion: 'La bebida de sabor nacional bien helada, el maridaje perfecto para un autentico banquete chifero.', precio: 9.0, stock: 85, idCategoria: 5, disponible: true, imagen: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: 'Botella 1 Litro', sinonimosVoz: ['inka kola', 'inca kola', 'gaseosa helada', 'inka kola de litro'], tiempoPreparacionMin: 1, ventasMes: 530 },
-    { idProducto: 11, nombre: 'Chicha Morada Clasica de Maiz Morado (1L)', descripcion: 'Elaborada artesanalmente con maiz morado culli, pina, manzana, canela, clavo de olor y gotas de limon sutil.', precio: 10.0, stock: 50, idCategoria: 5, disponible: true, imagen: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=800&q=80', destacado: false, porciones: 'Jarra 1 Litro', sinonimosVoz: ['chicha', 'chicha morada', 'jarra de chicha'], tiempoPreparacionMin: 2, ventasMes: 310 },
-  ];
   for (const p of productos) {
     await prisma.producto.upsert({ where: { idProducto: p.idProducto }, create: p, update: p });
   }

@@ -12,7 +12,18 @@ export function configureApp(app: INestApplication): string {
     .split(',')
     .map((origin: string) => origin.trim());
 
-  app.use(helmet());
+  app.use(
+    process.env.SERVE_WEB_DIR
+      ? helmet({
+          contentSecurityPolicy: {
+            directives: {
+              imgSrc: ["'self'", 'data:', 'https://images.unsplash.com'],
+              upgradeInsecureRequests: null,
+            },
+          },
+        })
+      : helmet(),
+  );
   app.enableCors({
     origin: corsOrigins,
     credentials: true,

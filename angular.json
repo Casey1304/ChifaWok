@@ -52,6 +52,14 @@
               ],
               "outputHashing": "all"
             },
+            "connected": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/api-mode.ts",
+                  "with": "src/app/api-mode.connected.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "fileReplacements": [

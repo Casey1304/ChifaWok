@@ -1,0 +1,86 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    init: true
+    expose:
+      - '3000'
+    ports:
+      - '${CHIFAWOK_PRIVATE_BIND:-127.0.0.1}:${CHIFAWOK_PRIVATE_PORT:-18080}:3000'
+    mem_limit: 384m
+    environment:
+      DATABASE_URL: postgresql://chifawok:${CHIFAWOK_DB_PASSWORD:?define CHIFAWOK_DB_PASSWORD}@db:5432/chifawok?schema=public
+      JWT_SECRET: ${CHIFAWOK_JWT_SECRET:?define CHIFAWOK_JWT_SECRET}
+      CORS_ORIGINS: ${CHIFAWOK_CORS_ORIGINS:-}
+      NODE_OPTIONS: --max-old-space-size=256
+    depends_on:
+      respaldo:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3000/api/v1/health").then(r=>r.json()).then(b=>{if(b.database!=="up")process.exit(1)}).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  migraciones:
+    build:
+      context: .
+      target: ops
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://chifawok:${CHIFAWOK_DB_PASSWORD:?define CHIFAWOK_DB_PASSWORD}@db:5432/chifawok?schema=public
+      CHIFAWOK_ADMIN_EMAIL: ${CHIFAWOK_ADMIN_EMAIL:-}
+      CHIFAWOK_ADMIN_PASSWORD: ${CHIFAWOK_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: chifawok
+      POSTGRES_DB: chifawok
+      POSTGRES_PASSWORD: ${CHIFAWOK_DB_PASSWORD:?define CHIFAWOK_DB_PASSWORD}
+    volumes:
+      - chifawok_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'chifawok', '-d', 'chifawok']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  respaldo:
+    image: postgres:16-alpine
+    restart: 'no'
+    depends_on:
+      migraciones:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGUSER: chifawok
+      PGDATABASE: chifawok
+      PGPASSWORD: ${CHIFAWOK_DB_PASSWORD:?define CHIFAWOK_DB_PASSWORD}
+    volumes:
+      - type: bind
+        source: ${CHIFAWOK_BACKUP_DIR:-/mnt/backups/databases/chifawok}
+        target: /respaldo
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        archivo="/respaldo/chifawok-$$(date -u +%Y%m%dT%H%M%SZ).dump"
+        temporal="$$(mktemp /respaldo/.chifawok-XXXXXX)"
+        trap 'rm -f "$$temporal"' EXIT
+        pg_dump --format=custom --no-owner --no-acl --file="$$temporal"
+        pg_restore --list "$$temporal" >/dev/null
+        mv -n "$$temporal" "$$archivo"
+        echo "Respaldo verificado: $$archivo"
+
+volumes:
+  chifawok_postgres:

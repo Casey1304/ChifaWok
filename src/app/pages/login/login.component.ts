@@ -1,3 +1,4 @@
+import { ACCESOS_DEMO } from '../../api-mode';
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -69,7 +70,7 @@ import { NotificationService } from '../../services/notification.service';
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
                   <label class="block text-xs font-bold text-on-surface">Contraseña</label>
-                  <a href="javascript:void(0)" (click)="forgotPasswordNotice()" class="text-[11px] font-bold text-primary hover:underline">
+                  <a *ngIf="accesosDemo" href="javascript:void(0)" (click)="forgotPasswordNotice()" class="text-[11px] font-bold text-primary hover:underline">
                     ¿Olvidaste tu contraseña?
                   </a>
                 </div>
@@ -120,7 +121,7 @@ import { NotificationService } from '../../services/notification.service';
             </form>
 
             <!-- Quick Demo Credential Fillers -->
-            <div class="pt-4 border-t border-surface-container space-y-2">
+            <div *ngIf="accesosDemo" class="pt-4 border-t border-surface-container space-y-2">
               <span class="text-[10px] uppercase font-bold tracking-wider text-on-surface-variant block">
                 Accesos de demostración rápidos:
               </span>
@@ -189,6 +190,7 @@ import { NotificationService } from '../../services/notification.service';
   `
 })
 export class LoginComponent {
+  readonly accesosDemo = ACCESOS_DEMO;
   loginForm: FormGroup;
   readonly showPassword = signal<boolean>(false);
   readonly isSubmitting = signal<boolean>(false);
