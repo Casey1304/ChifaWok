@@ -34,6 +34,7 @@ services:
       DATABASE_URL: postgresql://chifawok:${CHIFAWOK_DB_PASSWORD:?define CHIFAWOK_DB_PASSWORD}@db:5432/chifawok?schema=public
       CHIFAWOK_ADMIN_EMAIL: ${CHIFAWOK_ADMIN_EMAIL:-}
       CHIFAWOK_ADMIN_PASSWORD: ${CHIFAWOK_ADMIN_PASSWORD:-}
+      CHIFAWOK_SEED_PEDIDOS: ${CHIFAWOK_SEED_PEDIDOS:-0}
     depends_on:
       db:
         condition: service_healthy

@@ -20,7 +20,7 @@ RUN npm run prisma:generate && npm run build
 
 FROM api-build AS ops
 USER node
-CMD ["sh", "-c", "npm run prisma:migrate:deploy && npm run seed:produccion"]
+CMD ["sh", "-c", "npm run prisma:migrate:deploy && npm run seed:produccion && if [ \"$CHIFAWOK_SEED_PEDIDOS\" = 1 ]; then ./node_modules/.bin/ts-node prisma/seed-pedidos-produccion.ts; fi"]
 
 FROM api-build AS api-deps
 RUN npm prune --omit=dev --no-audit --no-fund
