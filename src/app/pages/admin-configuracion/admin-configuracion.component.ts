@@ -1,3 +1,4 @@
+import { ApiService, mensajeApi } from '../../services/api.service';
 import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -28,90 +29,17 @@ import { NotificationService } from '../../services/notification.service';
 
         <div class="p-4 sm:p-8 space-y-6 max-w-4xl w-full">
           
-          <!-- Mode Status Card -->
-          <div class="p-6 rounded-2xl bg-amber-50 border border-amber-300 shadow-xs space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <span class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"></span>
-                <h3 class="font-bold text-sm text-amber-950 uppercase tracking-wider">
-                  Modo Activo: Demostración Funcional con Persistencia Local
-                </h3>
-              </div>
-              <span class="px-2.5 py-1 rounded-full bg-amber-200 text-amber-900 font-bold text-xs">
-                Modo Autónomo
-              </span>
-            </div>
-
-            <p class="text-xs text-amber-900 leading-relaxed">
-              Actualmente no se detectó una instancia de backend Java Spring Boot en ejecución en este equipo. La aplicación está operando en <strong>Modo Demostración</strong>, permitiendo registrar pedidos, editar platillos en la carta, gestionar clientes, simular transiciones de cocina y dialogar con Mei mediante la Web Speech API nativa, con persistencia garantizada en LocalStorage.
-            </p>
-          </div>
-
-          <!-- Backend API Endpoints Configuration Form -->
-          <div class="p-6 rounded-2xl bg-surface border border-outline-variant/40 shadow-xs space-y-5">
-            <div class="border-b border-surface-container pb-3">
-              <h2 class="font-headline-md text-base font-bold text-on-surface">Servicios y Endpoints Microservicios</h2>
-              <p class="text-xs text-on-surface-variant">
-                Configura las URL base de los microservicios definidos en el informe de arquitectura del proyecto.
-              </p>
-            </div>
-
-            <div class="space-y-4 text-xs">
-              <!-- Spring Boot Endpoint -->
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="font-bold text-on-surface flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-sm text-primary">dns</span>
-                    Orquestador Central Java 17 / Spring Boot 3.3.5
-                  </label>
-                  <span class="text-[10px] text-on-surface-variant font-mono">REST API • JWT HS256</span>
-                </div>
-                <input
-                  type="text"
-                  [(ngModel)]="springBootUrl"
-                  class="w-full font-mono text-xs px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-container-low"
-                />
-                <p class="text-[11px] text-on-surface-variant">
-                  Endpoints esperados: <code>/api/v1/auth/login</code>, <code>/api/v1/pedidos</code>, <code>/api/v1/productos</code>, <code>/api/v1/voice/transcribir</code>.
-                </p>
-              </div>
-
-              <!-- FastAPI Python Microservice -->
-              <div class="space-y-1.5 pt-2">
-                <div class="flex items-center justify-between">
-                  <label class="font-bold text-on-surface flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-sm text-tertiary">psychology</span>
-                    Motor de Inteligencia Artificial (Python 3.12 / FastAPI + LangChain)
-                  </label>
-                  <span class="text-[10px] text-on-surface-variant font-mono">LLM gpt-4o-mini / Anthropic</span>
-                </div>
-                <input
-                  type="text"
-                  [(ngModel)]="fastApiUrl"
-                  class="w-full font-mono text-xs px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-container-low"
-                />
-                <p class="text-[11px] text-on-surface-variant">
-                  Consumo intermediado por Spring Boot WebClient para aislamiento de carga computacional.
-                </p>
-              </div>
-
-              <!-- Test Connectivity Button -->
-              <div class="pt-3 flex items-center gap-3">
-                <button
-                  (click)="testConectividad()"
-                  [disabled]="isTesting()"
-                  class="px-4 py-2.5 rounded-xl bg-primary text-white font-bold hover:bg-surface-tint shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <span class="material-symbols-outlined text-base">sensors</span>
-                  <span>{{ isTesting() ? 'Probando conexión...' : 'Probar Conectividad con Backend' }}</span>
-                </button>
-
-                <span *ngIf="resultadoTest()" class="text-xs font-bold" [ngClass]="resultadoExito() ? 'text-emerald-700' : 'text-amber-800'">
-                  {{ resultadoTest() }}
-                </span>
-              </div>
-            </div>
-          </div>
+          <section class="p-6 rounded-2xl bg-surface border border-outline-variant/40 space-y-4">
+            <h2 class="font-headline-md text-lg font-bold">Conexión con Chifa Wok</h2>
+            <p class="text-sm text-on-surface-variant">{{ api.activa
+              ? 'La carta, las cuentas y los pedidos se guardan en PostgreSQL.'
+              : 'Estás usando la demostración. Los datos se guardan en este navegador.' }}</p>
+            <button *ngIf="api.activa" type="button" (click)="testConectividad()" [disabled]="isTesting()"
+              class="rounded-lg bg-primary px-4 py-2.5 text-white text-sm font-bold disabled:opacity-50">
+              {{ isTesting() ? 'Comprobando…' : 'Comprobar API y base de datos' }}
+            </button>
+            <p *ngIf="resultadoTest()" role="status" class="text-sm font-semibold" [ngClass]="resultadoExito() ? 'text-emerald-700' : 'text-red-800'">{{ resultadoTest() }}</p>
+          </section>
 
           <!-- Web Speech API Browser Status -->
           <div class="p-6 rounded-2xl bg-surface border border-outline-variant/40 shadow-xs space-y-4">
@@ -178,7 +106,7 @@ import { NotificationService } from '../../services/notification.service';
           </div>
 
           <!-- Reset demo data -->
-          <div class="p-6 rounded-2xl bg-surface border border-outline-variant/40 shadow-xs flex items-center justify-between">
+          <div *ngIf="!api.activa" class="p-6 rounded-2xl bg-surface border border-outline-variant/40 shadow-xs flex items-center justify-between">
             <div>
               <h3 class="font-headline-md text-sm font-bold text-on-surface">Restablecer Información de Demostración</h3>
               <p class="text-xs text-on-surface-variant">Restaura la carta, las comandas activas y los clientes a sus valores iniciales.</p>
@@ -199,11 +127,6 @@ import { NotificationService } from '../../services/notification.service';
   `
 })
 export class AdminConfiguracionComponent {
-  private readonly URLS_KEY = 'config_backend_urls';
-
-  springBootUrl = 'http://localhost:8080/api/v1';
-  fastApiUrl = 'http://localhost:8000';
-
   readonly ttsSoportado = typeof window !== 'undefined' && 'speechSynthesis' in window;
   readonly isTesting = signal<boolean>(false);
   readonly resultadoTest = signal<string | null>(null);
@@ -212,12 +135,9 @@ export class AdminConfiguracionComponent {
   constructor(
     public voice: VoiceAiService,
     private storage: StorageService,
-    private notification: NotificationService
-  ) {
-    const guardadas = this.storage.get<{ springBootUrl?: string; fastApiUrl?: string } | null>(this.URLS_KEY, null);
-    if (guardadas?.springBootUrl) this.springBootUrl = guardadas.springBootUrl;
-    if (guardadas?.fastApiUrl) this.fastApiUrl = guardadas.fastApiUrl;
-  }
+    private notification: NotificationService,
+    public api: ApiService
+  ) {}
 
   /** URI de la voz preferida ('' = automática). */
   get vozElegida(): string {
@@ -237,29 +157,18 @@ export class AdminConfiguracionComponent {
     this.voice.speak('¡Hola! Soy Mei. Te recomiendo el Pollo Tipa Kay, un Arroz Chaufa Especial con Wantán Frito y una Inka Kola bien helada. Tu pedido suma S/ 75.00.');
   }
 
-  /**
-   * Intenta contactar realmente la URL configurada (timeout de 3 s).
-   * Este frontend aún no consume esa API: los datos siguen en LocalStorage.
-   */
   async testConectividad(): Promise<void> {
-    const url = this.springBootUrl.trim();
-    this.storage.set(this.URLS_KEY, { springBootUrl: url, fastApiUrl: this.fastApiUrl.trim() });
     this.isTesting.set(true);
     this.resultadoTest.set(null);
-
-    const controlador = new AbortController();
-    const temporizador = setTimeout(() => controlador.abort(), 3000);
     try {
-      await fetch(url, { mode: 'no-cors', signal: controlador.signal, cache: 'no-store' });
-      this.resultadoExito.set(true);
-      this.resultadoTest.set(`El servidor respondió en ${url}. La aplicación sigue usando LocalStorage: la integración REST aún no está implementada en el frontend.`);
-      this.notification.success('Servidor alcanzable', 'Se obtuvo respuesta del backend configurado.');
-    } catch {
+      const salud = await this.api.request<{ status: string; database: string }>('GET', '/health');
+      const disponible = salud.status === 'ok' && salud.database === 'up';
+      this.resultadoExito.set(disponible);
+      this.resultadoTest.set(disponible ? 'API operativa · PostgreSQL conectado' : 'La API responde, pero PostgreSQL está caído.');
+    } catch (error) {
       this.resultadoExito.set(false);
-      this.resultadoTest.set(`Sin respuesta de ${url}. La aplicación funciona en modo demostración con LocalStorage.`);
-      this.notification.info('Backend no disponible', 'Modo demostración activo con datos locales.');
+      this.resultadoTest.set(mensajeApi(error));
     } finally {
-      clearTimeout(temporizador);
       this.isTesting.set(false);
     }
   }

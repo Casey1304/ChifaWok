@@ -2,6 +2,7 @@ export type RolUsuario = 'ADMIN' | 'CLIENTE';
 
 export interface Usuario {
   id: number;
+  idCliente?: number;
   nombre: string;
   apellido: string;
   email: string;

@@ -1,4 +1,5 @@
 import { Producto } from '../models/producto.model';
+import type { TipoEntrega } from '../models/pedido.model';
 import { normalizarTexto } from './texto.util';
 
 /**
@@ -390,4 +391,15 @@ export function interpretarPedido(texto: string, productos: ReadonlyArray<Produc
     noDisponibles,
     dudas
   };
+}
+export function interpretarEntrega(texto: string): { tipoEntrega: TipoEntrega; mesa?: string } | undefined {
+  const frase = normalizarTexto(texto);
+  const opciones = [...frase.matchAll(/\b(delivery|a domicilio|para recoger|recojo|para llevar|en (?:el )?salon|mesa(?:\s+\d+)?)\b/g)];
+  const opcion = opciones.at(-1)?.[0];
+  if (!opcion) return;
+  if (opcion === 'delivery' || opcion === 'a domicilio') return { tipoEntrega: 'delivery' };
+  if (opcion.startsWith('mesa') || opcion.endsWith('salon')) {
+    return { tipoEntrega: 'salon', mesa: opcion.startsWith('mesa ') ? opcion : undefined };
+  }
+  return { tipoEntrega: 'recojo' };
 }

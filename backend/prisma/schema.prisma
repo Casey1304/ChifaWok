@@ -1,0 +1,236 @@
+// Esquema de PostgreSQL para ChifaWok.
+// Refleja 1:1 los modelos del frontend Angular (src/app/models) para que la migracion
+// del frontend de LocalStorage a esta API sea un cambio de transporte, no de forma de datos.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum RolUsuario {
+  ADMIN
+  CLIENTE
+}
+
+enum NivelCliente {
+  ORO_VIP
+  FRECUENTE
+  NUEVO
+}
+
+enum CanalCliente {
+  VOICE_AI
+  WEB
+  APP
+}
+
+enum EstadoPedido {
+  PENDIENTE
+  EN_PREPARACION
+  ENTREGADO
+  CANCELADO
+}
+
+enum TipoEntrega {
+  DELIVERY
+  RECOJO
+  SALON
+}
+
+enum OrigenPedido {
+  VOICE_AI
+  WEB
+}
+
+enum PrioridadPedido {
+  ALTA
+  NORMAL
+}
+
+enum EstadoSesionVoz {
+  FINALIZADA
+  EN_CURSO
+  ACLARANDO
+}
+
+// ---------------------------------------------------------------------------
+// Catalogo: categorias y productos
+// ---------------------------------------------------------------------------
+
+model Categoria {
+  idCategoria Int        @id @default(autoincrement()) @map("id_categoria")
+  nombre      String     @unique @db.VarChar(80)
+  slug        String     @unique @db.VarChar(80)
+  descripcion String
+  icono       String     @db.VarChar(40)
+  productos   Producto[]
+
+  @@map("categorias")
+}
+
+model Producto {
+  idProducto            Int       @id @default(autoincrement()) @map("id_producto")
+  nombre                String    @db.VarChar(150)
+  descripcion           String
+  precio                Decimal   @db.Decimal(10, 2)
+  stock                 Float     @default(0)
+  idCategoria           Int       @map("id_categoria")
+  categoria             Categoria @relation(fields: [idCategoria], references: [idCategoria], onDelete: Restrict)
+  disponible            Boolean   @default(true)
+  imagen                String
+  destacado             Boolean   @default(false)
+  porciones             String?   @db.VarChar(80)
+  sinonimosVoz          String[]  @map("sinonimos_voz")
+  tiempoPreparacionMin  Int?      @map("tiempo_preparacion_min")
+  ventasMes             Int       @default(0) @map("ventas_mes")
+  creadoEn              DateTime  @default(now()) @map("creado_en")
+  actualizadoEn         DateTime  @updatedAt @map("actualizado_en")
+
+  detalles DetallePedido[]
+
+  @@index([idCategoria])
+  @@index([disponible])
+  @@map("productos")
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios (cuentas de acceso) y clientes (directorio / CRM)
+// ---------------------------------------------------------------------------
+
+model Usuario {
+  idUsuario     Int        @id @default(autoincrement()) @map("id_usuario")
+  nombre        String     @db.VarChar(80)
+  apellido      String     @db.VarChar(80)
+  email         String     @unique @db.VarChar(160)
+  telefono      String?    @db.VarChar(30)
+  direccion     String?
+  rol           RolUsuario @default(CLIENTE)
+  passwordHash  String     @map("password_hash")
+  passwordSalt  String     @map("password_salt")
+  activo        Boolean    @default(true)
+  creadoEn      DateTime   @default(now()) @map("creado_en")
+  actualizadoEn DateTime   @updatedAt @map("actualizado_en")
+
+  cliente Cliente?
+
+  @@map("usuarios")
+}
+
+model Cliente {
+  idCliente       Int           @id @default(autoincrement()) @map("id_cliente")
+  idUsuario       Int?          @unique @map("id_usuario")
+  usuario         Usuario?      @relation(fields: [idUsuario], references: [idUsuario], onDelete: SetNull)
+  nombre          String        @db.VarChar(80)
+  apellido        String        @db.VarChar(80)
+  telefono        String        @db.VarChar(30)
+  email           String        @unique @db.VarChar(160)
+  direccion       String
+  distrito        String        @db.VarChar(80)
+  nivel           NivelCliente  @default(NUEVO)
+  pedidosTotales  Int           @default(0) @map("pedidos_totales")
+  gastoTotal      Decimal       @default(0) @map("gasto_total") @db.Decimal(10, 2)
+  canalHabitual   CanalCliente  @default(WEB) @map("canal_habitual")
+  platoFavorito   String?       @map("plato_favorito")
+  ultimoPedido    String?       @map("ultimo_pedido")
+  puntosDragon    Int           @default(0) @map("puntos_dragon")
+  perfilVoz       Json?         @map("perfil_voz")
+  creadoEn        DateTime      @default(now()) @map("creado_en")
+  actualizadoEn   DateTime      @updatedAt @map("actualizado_en")
+
+  pedidos      Pedido[]
+  sesionesVoz  SesionVoz[]
+
+  @@index([nivel])
+  @@index([distrito])
+  @@map("clientes")
+}
+
+// ---------------------------------------------------------------------------
+// Sesiones de voz (Mei) y pedidos
+// ---------------------------------------------------------------------------
+
+model SesionVoz {
+  idSesion              Int             @id @default(autoincrement()) @map("id_sesion")
+  codigoLlamada         String          @unique @db.VarChar(30) @map("codigo_llamada")
+  idCliente             Int?            @map("id_cliente")
+  cliente               Cliente?        @relation(fields: [idCliente], references: [idCliente], onDelete: SetNull)
+  clienteNombre         String          @map("cliente_nombre")
+  ubicacion             String
+  canal                 String          @db.VarChar(60)
+  fecha                 DateTime        @db.Date
+  hora                  String          @db.VarChar(20)
+  duracionSegundos      Int             @map("duracion_segundos")
+  exitosa               Boolean         @default(true)
+  confianza             Decimal         @db.Decimal(5, 2)
+  transcripcionUsuario  String          @map("transcripcion_usuario")
+  respuestaMei          String          @map("respuesta_mei")
+  platosIdentificados   String[]        @map("platos_identificados")
+  modificadoresJerga    String[]        @map("modificadores_jerga")
+  estado                EstadoSesionVoz @default(FINALIZADA)
+  creadoEn              DateTime        @default(now()) @map("creado_en")
+
+  pedido Pedido?
+
+  @@index([idCliente])
+  @@index([fecha])
+  @@map("sesiones_voz")
+}
+
+model Pedido {
+  idPedido               Int             @id @default(autoincrement()) @map("id_pedido")
+  codigo                 String          @unique @db.VarChar(20)
+  idCliente              Int             @map("id_cliente")
+  cliente                Cliente         @relation(fields: [idCliente], references: [idCliente], onDelete: Restrict)
+  clienteNombre          String          @map("cliente_nombre")
+  clienteTelefono        String          @map("cliente_telefono")
+  clienteDireccion       String?         @map("cliente_direccion")
+  idSesionVoz            Int?            @unique @map("id_sesion_voz")
+  sesionVoz              SesionVoz?      @relation(fields: [idSesionVoz], references: [idSesion], onDelete: SetNull)
+  fechaPedido            DateTime        @default(now()) @map("fecha_pedido") @db.Date
+  horaPedido             String          @map("hora_pedido") @db.VarChar(20)
+  tiempoEstimadoEntrega  String?         @map("tiempo_estimado_entrega")
+  estado                 EstadoPedido    @default(PENDIENTE)
+  subtotal               Decimal         @db.Decimal(10, 2)
+  impuestos              Decimal         @db.Decimal(10, 2)
+  total                  Decimal         @db.Decimal(10, 2)
+  tipoEntrega            TipoEntrega     @map("tipo_entrega")
+  mesa                   String?
+  repartidor             String?
+  notas                  String?
+  origen                 OrigenPedido    @default(WEB)
+  prioridad              PrioridadPedido @default(NORMAL)
+  creadoEn               DateTime        @default(now()) @map("creado_en")
+  actualizadoEn          DateTime        @updatedAt @map("actualizado_en")
+
+  detalles DetallePedido[]
+
+  @@index([idCliente])
+  @@index([estado])
+  @@index([fechaPedido])
+  @@map("pedidos")
+}
+
+model DetallePedido {
+  idDetalle        Int      @id @default(autoincrement()) @map("id_detalle")
+  idPedido         Int      @map("id_pedido")
+  pedido           Pedido   @relation(fields: [idPedido], references: [idPedido], onDelete: Cascade)
+  idProducto       Int      @map("id_producto")
+  producto         Producto @relation(fields: [idProducto], references: [idProducto], onDelete: Restrict)
+  nombreProducto   String   @map("nombre_producto")
+  cantidad         Decimal  @db.Decimal(6, 2)
+  precioUnitario   Decimal  @map("precio_unitario") @db.Decimal(10, 2)
+  subtotal         Decimal  @db.Decimal(10, 2)
+  notasEspeciales  String?  @map("notas_especiales")
+
+  @@index([idPedido])
+  @@index([idProducto])
+  @@map("detalle_pedido")
+}

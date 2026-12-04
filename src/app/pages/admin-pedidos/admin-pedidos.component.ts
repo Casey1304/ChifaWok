@@ -1,3 +1,4 @@
+import { mensajeApi } from '../../services/api.service';
 import { Component, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -404,30 +405,51 @@ export class AdminPedidosComponent {
     this.silenciadaHasta.set(this.storage.get<number>(this.ALERTA_KEY, 0));
   }
 
-  pasarACocina(p: Pedido): void {
-    this.pedidosService.actualizarEstado(p.id_pedido, 'en_preparacion', 'Salteando al wok (~7 min)');
-    this.notification.info('Comanda en Cocina', `La orden ${p.codigo} pasó al wok.`);
+  async pasarACocina(p: Pedido): Promise<void> {
+    try {
+      await this.pedidosService.actualizarEstado(p.id_pedido, 'en_preparacion', 'Salteando al wok (~7 min)');
+      this.notification.info('Comanda en Cocina', `La orden ${p.codigo} pasó al wok.`);
+    } catch (error) {
+      this.notificarError(error);
+    }
   }
 
-  marcarListo(p: Pedido): void {
-    this.pedidosService.marcarListo(p.id_pedido);
-    this.notification.success('Platos Listos', `La orden ${p.codigo} está empaquetada para despacho.`);
+  async marcarListo(p: Pedido): Promise<void> {
+    try {
+      await this.pedidosService.marcarListo(p.id_pedido);
+      this.notification.success('Platos Listos', `La orden ${p.codigo} está empaquetada para despacho.`);
+    } catch (error) {
+      this.notificarError(error);
+    }
   }
 
-  entregar(p: Pedido): void {
-    this.pedidosService.marcarEntregado(p.id_pedido);
-    this.notification.success('Comanda Entregada', `La orden ${p.codigo} fue despachada exitosamente.`);
+  async entregar(p: Pedido): Promise<void> {
+    try {
+      await this.pedidosService.marcarEntregado(p.id_pedido);
+      this.notification.success('Comanda Entregada', `La orden ${p.codigo} fue despachada exitosamente.`);
+    } catch (error) {
+      this.notificarError(error);
+    }
   }
 
   abrirModalCancelar(p: Pedido): void {
     this.pedidoACancelar = p;
   }
 
-  confirmarCancelacion(): void {
-    if (!this.pedidoACancelar) return;
-    this.pedidosService.cancelarPedido(this.pedidoACancelar.id_pedido, this.motivoCancelacion);
-    this.notification.warning('Comanda Cancelada', `La orden ${this.pedidoACancelar.codigo} fue anulada.`);
-    this.pedidoACancelar = null;
+  async confirmarCancelacion(): Promise<void> {
+    const pedido = this.pedidoACancelar;
+    if (!pedido) return;
+    try {
+      await this.pedidosService.cancelarPedido(pedido.id_pedido, this.motivoCancelacion);
+      this.notification.warning('Comanda cancelada', 'La orden ' + pedido.codigo + ' fue anulada.');
+      this.pedidoACancelar = null;
+    } catch (error) {
+      this.notificarError(error);
+    }
+  }
+
+  private notificarError(error: unknown): void {
+    this.notification.error('No pudimos actualizar la comanda', mensajeApi(error));
   }
 
   silenciarAlerta(): void {

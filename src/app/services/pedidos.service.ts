@@ -1,7 +1,11 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, effect } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Pedido, EstadoPedido, DetallePedido, TipoEntrega } from '../models/pedido.model';
 import { calcularTotales } from '../utils/totales.util';
+import { PedidoApi, pedidoDesdeApi } from '../models/api.model';
+import { ApiService, mensajeApi } from './api.service';
+import { AuthService } from './auth.service';
+import { ProductosService } from './productos.service';
 
 @Injectable({
   providedIn: 'root'
@@ -10,6 +14,8 @@ export class PedidosService {
   private readonly PEDIDOS_KEY = 'pedidos';
   
   readonly pedidos = signal<Pedido[]>([]);
+  readonly error = signal('');
+  private versionPedidos = 0;
 
   // Categorized order signals for Admin KDS
   readonly pedidosNuevos = computed(() => 
@@ -42,11 +48,44 @@ export class PedidosService {
     this.pedidos().filter(p => p.estado !== 'cancelado').length
   );
 
-  constructor(private storage: StorageService) {
-    this.loadPedidos();
+  constructor(
+    private storage: StorageService,
+    private api: ApiService,
+    private auth: AuthService,
+    private productos: ProductosService
+  ) {
+    if (api.activa) {
+      effect(onCleanup => {
+        const usuario = this.auth.currentUser();
+        this.pedidos.set([]);
+        this.error.set('');
+        if (!usuario) return;
+        void this.loadPedidos();
+        const timer = setInterval(() => {
+          if (document.visibilityState === 'visible') void this.loadPedidos();
+        }, 10000);
+        onCleanup(() => clearInterval(timer));
+      }, { allowSignalWrites: true });
+      return;
+    }
+    void this.loadPedidos();
   }
 
-  loadPedidos(): void {
+  async loadPedidos(): Promise<void> {
+    if (this.api.activa) {
+      const token = this.auth.currentUser()?.token;
+      if (!token) return;
+      const version = this.versionPedidos;
+      try {
+        const lista = await this.api.request<PedidoApi[]>('GET', '/pedidos');
+        if (token !== this.auth.currentUser()?.token || version !== this.versionPedidos) return;
+        this.pedidos.set(lista.map(pedidoDesdeApi));
+        this.error.set('');
+      } catch (error) {
+        if (token === this.auth.currentUser()?.token) this.error.set(mensajeApi(error));
+      }
+      return;
+    }
     const list = this.storage.get<Pedido[]>(this.PEDIDOS_KEY, []);
     this.pedidos.set(list);
   }
@@ -59,7 +98,7 @@ export class PedidosService {
     return this.pedidos().filter(p => p.id_cliente === idCliente);
   }
 
-  crearPedido(datos: {
+  async crearPedido(datos: {
     idCliente: number;
     clienteNombre: string;
     clienteTelefono: string;
@@ -70,7 +109,41 @@ export class PedidosService {
     detalles: DetallePedido[];
     origen?: 'voice_ai' | 'web';
     idSesionVoz?: number;
-  }): Pedido {
+    sesionVoz?: {
+      ubicacion: string;
+      canal: string;
+      duracionSegundos: number;
+      confianza: number;
+      transcripcionUsuario: string;
+      respuestaMei: string;
+      platosIdentificados: string[];
+      modificadoresJerga: string[];
+    };
+  }): Promise<Pedido> {
+    if (this.api.activa) {
+      const token = this.auth.currentUser()?.token;
+      const pedido = pedidoDesdeApi(await this.api.request<PedidoApi>('POST', '/pedidos', {
+        idCliente: datos.idCliente,
+        clienteDireccion: datos.clienteDireccion,
+        tipoEntrega: datos.tipoEntrega.toUpperCase(),
+        mesa: datos.mesa,
+        notas: datos.notas,
+        origen: (datos.origen ?? 'web').toUpperCase(),
+        idSesionVoz: datos.idSesionVoz,
+        sesionVoz: datos.sesionVoz,
+        detalles: datos.detalles.map(d => ({
+          idProducto: d.id_producto,
+          cantidad: d.cantidad,
+          notasEspeciales: d.notas_especiales
+        }))
+      }));
+      if (token === this.auth.currentUser()?.token) {
+        this.versionPedidos++;
+        this.pedidos.update(lista => [pedido, ...lista.filter(p => p.id_pedido !== pedido.id_pedido)]);
+      }
+      void this.productos.loadProductos();
+      return pedido;
+    }
     // Correlativo a partir del mayor id existente (evita colisiones del id aleatorio anterior).
     const id = Math.max(1044, ...this.pedidos().map(p => p.id_pedido)) + 1;
     // Los precios de la carta incluyen IGV: se desglosa el impuesto contenido.
@@ -108,7 +181,8 @@ export class PedidosService {
     return nuevoPedido;
   }
 
-  actualizarEstado(id: number, nuevoEstado: EstadoPedido, notasTiempo?: string): boolean {
+  async actualizarEstado(id: number, nuevoEstado: EstadoPedido, notasTiempo?: string): Promise<boolean> {
+    if (this.api.activa) return this.actualizarEnApi(id, nuevoEstado, { tiempoEstimadoEntrega: notasTiempo });
     const updated = this.pedidos().map(p => {
       if (p.id_pedido === id) {
         return {
@@ -123,15 +197,16 @@ export class PedidosService {
     return true;
   }
 
-  marcarListo(id: number): boolean {
+  marcarListo(id: number): Promise<boolean> {
     return this.actualizarEstado(id, 'en_preparacion', 'Listo para despacho');
   }
 
-  marcarEntregado(id: number): boolean {
+  marcarEntregado(id: number): Promise<boolean> {
     return this.actualizarEstado(id, 'entregado', 'Entregado con éxito');
   }
 
-  cancelarPedido(id: number, motivo?: string): boolean {
+  async cancelarPedido(id: number, motivo?: string): Promise<boolean> {
+    if (this.api.activa) return this.actualizarEnApi(id, 'cancelado', { motivoCancelacion: motivo });
     const updated = this.pedidos().map(p => {
       if (p.id_pedido === id) {
         return {
@@ -149,5 +224,17 @@ export class PedidosService {
   private savePedidos(list: Pedido[]): void {
     this.pedidos.set(list);
     this.storage.set(this.PEDIDOS_KEY, list);
+  }
+
+  private async actualizarEnApi(id: number, estado: EstadoPedido, datos: object): Promise<boolean> {
+    const token = this.auth.currentUser()?.token;
+    const actualizado = pedidoDesdeApi(await this.api.request<PedidoApi>('PATCH', `/pedidos/${id}/estado`, {
+      ...datos, estado: estado.toUpperCase()
+    }));
+    if (token === this.auth.currentUser()?.token) {
+      this.versionPedidos++;
+      this.pedidos.update(lista => lista.map(p => p.id_pedido === id ? actualizado : p));
+    }
+    return true;
   }
 }

@@ -11,76 +11,47 @@ import { Producto } from '../../models/producto.model';
   selector: 'app-home',
   standalone: true,
   imports: [CommonModule, RouterModule],
+  styles: [`
+    .wok-footer {
+      border-top: 4px solid #efbd82;
+      background: linear-gradient(115deg, #651b27, #32131c 85%);
+      color: #fff4e5;
+    }
+    .wok-footer__muted { color: #efd0c5; }
+    .wok-footer__link {
+      padding: .5rem 0;
+      text-underline-offset: .3em;
+    }
+    .wok-footer__link:hover { color: #ffcf96; text-decoration: underline; }
+    .wok-footer__mei { background: #efbd82; color: #32131c; }
+    .wok-footer__mei:hover { background: #ffdaa9; }
+    .wok-footer__link:focus-visible,
+    .wok-footer__mei:focus-visible {
+      outline: 2px solid #ffdaa9;
+      outline-offset: 4px;
+    }
+  `],
   template: `
     <div class="min-h-screen bg-background">
       
-      <!-- HERO SECTION -->
-      <section class="relative w-full min-h-[620px] md:min-h-[700px] flex items-center overflow-hidden">
-        <!-- Background Image with Gradient Overlay -->
-        <div class="absolute inset-0 z-0">
-          <img
-            src="https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?auto=format&fit=crop&w=2000&q=80"
-            alt="Wok a fuego vivo en Chifa Wok"
-            class="w-full h-full object-cover"
-          />
-          <div class="absolute inset-0 bg-gradient-to-r from-stone-950/95 via-stone-900/80 to-transparent z-10"></div>
-          <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-transparent to-transparent z-10"></div>
-        </div>
-
-        <div class="relative z-20 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 w-full py-16">
-          <div class="max-w-2xl text-left space-y-6">
-            
-            <!-- Voice AI Feature Pill -->
-            <div class="inline-flex items-center gap-2 bg-secondary-container/90 text-on-secondary-container px-3.5 py-1 rounded-full font-label-sm text-xs font-bold shadow-md">
-              <span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
-              <span>Integración de IA de Voz • Asistente Mei</span>
-            </div>
-
-            <!-- Headline -->
-            <h1 class="font-display-lg text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-none drop-shadow-sm">
-              Pide tu Chifa Favorito <span class="text-secondary-fixed">con la Voz</span>
-            </h1>
-
-            <p class="font-body-lg text-base sm:text-lg text-stone-300 leading-relaxed max-w-xl">
-              Nuestra asistente conversacional Mei toma tu orden en lenguaje natural peruano. Pide "bien taipá", "al toque" o "sin cebollita china" sin demoras ni llamadas colapsadas.
-            </p>
-
-            <!-- Call to Actions -->
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
-              <button
-                (click)="voice.openModal()"
-                class="px-7 py-3.5 rounded-full bg-primary text-on-primary font-bold text-sm shadow-xl hover:bg-surface-tint hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2.5"
-              >
-                <span class="material-symbols-outlined text-xl">mic</span>
-                <span>Hablar con Mei Ahora</span>
-              </button>
-
-              <a
-                routerLink="/carta"
-                class="px-7 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20 backdrop-blur-md font-bold text-sm transition-all flex items-center justify-center gap-2"
-              >
-                <span>Explorar la Carta</span>
-                <span class="material-symbols-outlined text-lg">restaurant_menu</span>
+      <section class="wok-hero" aria-labelledby="portada-titulo">
+        <img class="wok-hero__photo" src="chaufa-al-wok.png" alt="" fetchpriority="high" width="1672" height="941" />
+        <div class="wok-hero__veil"></div>
+        <div class="wok-hero__layout">
+          <div class="wok-hero__content">
+            <p class="wok-hero__origin">Chifa peruano-chino · Lima</p>
+            <h1 id="portada-titulo">Del fuego<br /> <em>a tu mesa.</em></h1>
+            <p class="wok-hero__lede">Chaufas, saltados y clásicos del chifa. Explora la carta o cuéntale a Mei qué se te antoja.</p>
+            <div class="wok-hero__actions">
+              <a routerLink="/carta" class="wok-hero__action wok-hero__action--menu">
+                Ver la carta <span aria-hidden="true">↗</span>
               </a>
+              <button type="button" class="wok-hero__action" (click)="voice.openModal()">
+                <span aria-hidden="true" class="material-symbols-outlined">mic</span> Pedir con Mei
+              </button>
             </div>
-
-            <!-- Fast highlights -->
-            <div class="grid grid-cols-3 gap-4 pt-6 border-t border-white/10 max-w-md">
-              <div>
-                <p class="font-display-lg text-2xl font-black text-secondary-fixed">8.5 min</p>
-                <p class="text-[11px] text-stone-400 font-medium">Salteado al Wok</p>
-              </div>
-              <div>
-                <p class="font-display-lg text-2xl font-black text-secondary-fixed">98.4%</p>
-                <p class="text-[11px] text-stone-400 font-medium">Precisión de Voz</p>
-              </div>
-              <div>
-                <p class="font-display-lg text-2xl font-black text-secondary-fixed">100%</p>
-                <p class="text-[11px] text-stone-400 font-medium">Sabor Tradicional</p>
-              </div>
-            </div>
-
           </div>
+          <div class="wok-hero__caption">Al fuego del wok</div>
         </div>
       </section>
 
@@ -219,30 +190,29 @@ import { Producto } from '../../models/producto.model';
       </section>
 
       <!-- FOOTER -->
-      <footer class="border-t border-outline-variant/30 bg-surface-container-low py-12">
+      <footer class="wok-footer py-10 sm:py-12">
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="flex flex-col md:flex-row items-center justify-between gap-6 pb-8 border-b border-surface-container">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-8 border-b border-[#efd0c5]/25">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-black text-sm">
+              <div aria-hidden="true" class="w-12 h-12 shrink-0 rounded-full border border-[#efbd82] bg-[#421823] flex items-center justify-center text-[#efbd82] font-black text-sm">
                 CW
               </div>
               <div>
-                <p class="font-display-lg text-lg font-black text-primary">Chifa Wok</p>
-                <p class="text-xs text-on-surface-variant">Fusión Peruano-China • Andean Dragon S.A.C.</p>
+                <p class="font-display-lg text-xl font-black">Chifa Wok</p>
+                <p class="wok-footer__muted text-sm">Fusión peruano-china · Andean Dragon S.A.C.</p>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-6 text-xs font-semibold text-on-surface-variant">
-              <a routerLink="/carta" class="hover:text-primary">Carta Completa</a>
-              <a routerLink="/mis-pedidos" class="hover:text-primary">Mis Pedidos</a>
-              <a routerLink="/login" class="hover:text-primary">Acceso Personal</a>
-              <button (click)="voice.openModal()" class="hover:text-primary font-bold text-tertiary">Asistente Mei</button>
-            </div>
+            <nav aria-label="Enlaces del pie de página" class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold">
+              <a routerLink="/carta" class="wok-footer__link">Carta completa</a>
+              <a routerLink="/mis-pedidos" class="wok-footer__link">Mis pedidos</a>
+              <a routerLink="/login" class="wok-footer__link">Acceso personal</a>
+              <button type="button" (click)="voice.openModal()" class="wok-footer__mei rounded-full px-4 py-2.5 font-bold">Asistente Mei</button>
+            </nav>
           </div>
 
-          <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
+          <div class="wok-footer__muted pt-6 text-xs leading-relaxed">
             <p>© 2026 Chifa Wok Perú S.A.C. Todos los derechos reservados. Lima, Perú.</p>
-            <p class="text-[11px]">Diseñado para alta concurrencia con Angular 18 & Web Speech API.</p>
           </div>
         </div>
       </footer>

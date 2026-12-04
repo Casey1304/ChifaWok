@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { PedidosService } from '../../services/pedidos.service';
 import { AuthService } from '../../services/auth.service';
+import { ProductosService } from '../../services/productos.service';
 import { ClientesService } from '../../services/clientes.service';
 import { CartService } from '../../services/cart.service';
 import { NotificationService } from '../../services/notification.service';
@@ -317,6 +318,7 @@ import { Pedido } from '../../models/pedido.model';
 export class MisPedidosComponent {
   private pedidosService = inject(PedidosService);
   private cart = inject(CartService);
+  private carta = inject(ProductosService);
   private notification = inject(NotificationService);
   private clientesService = inject(ClientesService);
   readonly auth = inject(AuthService);
@@ -348,23 +350,19 @@ export class MisPedidosComponent {
   constructor() {}
 
   repetirPedido(pedido: Pedido): void {
-    // Add all items of this past order to cart
-    for (const det of pedido.detalles) {
-      this.cart.addItem({
-        id_producto: det.id_producto,
-        nombre: det.nombre_producto,
-        precio: det.precio_unitario,
-        descripcion: '',
-        stock: 50,
-        id_categoria: 1,
-        categoria_nombre: 'Plato',
-        disponible: true,
-        imagen: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80'
-      }, det.cantidad, det.notas_especiales);
+    let incluidos = 0;
+    for (const detalle of pedido.detalles) {
+      const producto = this.carta.getProductoById(detalle.id_producto);
+      if (!producto?.disponible || producto.stock <= 0) continue;
+      this.cart.addItem(producto, detalle.cantidad, detalle.notas_especiales);
+      incluidos++;
     }
-    this.notification.success(
-      'Platos Agregados',
-      `Se añadieron los artículos del pedido ${pedido.codigo} a tu carrito.`
-    );
+    if (!incluidos) {
+      this.notification.warning('Platos no disponibles', 'Estos platos ya no están disponibles en la carta.');
+    } else if (incluidos < pedido.detalles.length) {
+      this.notification.info('Carrito actualizado', 'Agregamos los platos disponibles. Algunos se agotaron.');
+    } else {
+      this.notification.success('Platos agregados', 'Añadimos el pedido ' + pedido.codigo + ' con los precios de hoy.');
+    }
   }
 }

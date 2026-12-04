@@ -1,3 +1,4 @@
+import { mensajeApi } from '../../services/api.service';
 import { Component, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -428,8 +429,13 @@ export class AdminProductosComponent {
     });
   }
 
-  toggleEstado(prod: Producto): void {
-    this.productosService.toggleDisponibilidad(prod.id_producto);
+  async toggleEstado(prod: Producto): Promise<void> {
+    try {
+      if (!await this.productosService.toggleDisponibilidad(prod.id_producto)) return;
+    } catch (error) {
+      this.notification.error('No pudimos cambiar la disponibilidad', mensajeApi(error));
+      return;
+    }
     this.notification.info(
       'Disponibilidad Actualizada',
       `${prod.nombre} ahora está ${!prod.disponible ? 'En Carta' : 'Pausado/Agotado'}.`
@@ -468,14 +474,19 @@ export class AdminProductosComponent {
     this.showModal = true;
   }
 
-  eliminar(prod: Producto): void {
+  async eliminar(prod: Producto): Promise<void> {
     if (confirm(`¿Estás seguro de eliminar "${prod.nombre}" de la carta?`)) {
-      this.productosService.eliminarProducto(prod.id_producto);
+      try {
+        await this.productosService.eliminarProducto(prod.id_producto);
+      } catch (error) {
+        this.notification.error('No pudimos eliminar el plato', mensajeApi(error));
+        return;
+      }
       this.notification.warning('Plato Eliminado', `${prod.nombre} fue removido de la carta.`);
     }
   }
 
-  guardarProducto(): void {
+  async guardarProducto(): Promise<void> {
     if (this.productoForm.invalid) return;
 
     const val = this.productoForm.value;
@@ -485,37 +496,30 @@ export class AdminProductosComponent {
       ? val.sinonimos_voz.split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
       : [];
 
-    if (this.platoSeleccionado) {
-      this.productosService.actualizarProducto(this.platoSeleccionado.id_producto, {
-        nombre: val.nombre,
-        id_categoria: +val.id_categoria,
-        categoria_nombre: cat?.nombre || 'Especialidades',
-        precio: +val.precio,
-        stock: +val.stock,
-        porciones: val.porciones,
-        tiempo_preparacion_min: +val.tiempo_preparacion_min,
-        imagen: val.imagen,
-        descripcion: val.descripcion,
-        sinonimos_voz: sinonimosArr
-      });
-      this.notification.success('Plato Actualizado', `${val.nombre} guardado en la carta.`);
-    } else {
-      this.productosService.crearProducto({
-        nombre: val.nombre,
-        id_categoria: +val.id_categoria,
-        categoria_nombre: cat?.nombre || 'Especialidades',
-        precio: +val.precio,
-        stock: +val.stock,
-        disponible: true,
-        porciones: val.porciones,
-        tiempo_preparacion_min: +val.tiempo_preparacion_min,
-        imagen: val.imagen,
-        descripcion: val.descripcion,
-        sinonimos_voz: sinonimosArr
-      });
-      this.notification.success('Plato Creado', `${val.nombre} agregado a la carta.`);
-    }
+    const datos = {
+      nombre: val.nombre,
+      id_categoria: +val.id_categoria,
+      categoria_nombre: cat?.nombre || 'Especialidades',
+      precio: +val.precio,
+      stock: +val.stock,
+      porciones: val.porciones,
+      tiempo_preparacion_min: +val.tiempo_preparacion_min,
+      imagen: val.imagen,
+      descripcion: val.descripcion,
+      sinonimos_voz: sinonimosArr
+    };
 
-    this.showModal = false;
+    try {
+      if (this.platoSeleccionado) {
+        await this.productosService.actualizarProducto(this.platoSeleccionado.id_producto, datos);
+        this.notification.success('Plato actualizado', val.nombre + ' se guardó en la carta.');
+      } else {
+        await this.productosService.crearProducto({ ...datos, disponible: true });
+        this.notification.success('Plato creado', val.nombre + ' se agregó a la carta.');
+      }
+      this.showModal = false;
+    } catch (error) {
+      this.notification.error('No pudimos guardar el plato', mensajeApi(error));
+    }
   }
 }
