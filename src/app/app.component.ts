@@ -1,10 +1,11 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { NavbarComponent } from './components/navbar/navbar.component';
 import { VoiceModalComponent } from './components/voice-modal/voice-modal.component';
 import { ToastComponent } from './components/toast/toast.component';
+import { ApiService } from './services/api.service';
 import { DemoBadgeComponent } from './components/demo-badge/demo-badge.component';
 
 @Component({
@@ -35,11 +36,12 @@ import { DemoBadgeComponent } from './components/demo-badge/demo-badge.component
       <app-toast></app-toast>
 
       <!-- Global Demo Mode Controls Badge -->
-      <app-demo-badge [enAdmin]="isAdminRoute()"></app-demo-badge>
+      <app-demo-badge *ngIf="!api.activa" [enAdmin]="isAdminRoute()"></app-demo-badge>
     </div>
   `
 })
 export class AppComponent {
+  readonly api = inject(ApiService);
   // Se inicializa con la ruta real del navegador para evitar que el navbar del cliente
   // parpadee en /login o /admin antes del primer NavigationEnd (p. ej. al recargar).
   private currentUrl = signal(typeof window !== 'undefined' ? window.location.pathname : '');

@@ -4,7 +4,7 @@ import { MetricasService } from './metricas.service';
 import { Producto } from '../models/producto.model';
 import { SesionVoz } from '../models/sesion-voz.model';
 import { AuthService } from './auth.service';
-import { DudaPedido, interpretarPedido } from '../utils/interprete-pedido.util';
+import { DudaPedido, interpretarEntrega, interpretarPedido } from '../utils/interprete-pedido.util';
 import { calcularTotales } from '../utils/totales.util';
 import { elegirVoz, generoDeVoz, GeneroVoz, ordenarVoces, textoParaVoz } from '../utils/voz.util';
 import { StorageService } from './storage.service';
@@ -55,6 +55,7 @@ export class VoiceAiService {
   // Reactive state signals
   readonly isBrowserSupported = signal<boolean>(true);
   readonly isListening = signal<boolean>(false);
+  readonly solicitandoEscucha = signal(false);
   readonly isSpeaking = signal<boolean>(false);
   /** Voces en español del navegador, de mejor a peor para Mei. */
   readonly vocesDisponibles = signal<SpeechSynthesisVoice[]>([]);
@@ -79,7 +80,7 @@ export class VoiceAiService {
   private inicioEscucha = 0;
   private ultimaSesionId: number | null = null;
   /** Sesiones de voz que forman el pedido en construcción (se enlazan al registrarlo). */
-  private sesionesDelPedido: number[] = [];
+  private sesionesDelPedido: SesionVoz[] = [];
   private secuenciaDudas = 0;
 
   constructor(
@@ -103,6 +104,11 @@ export class VoiceAiService {
         this.recognition.maxAlternatives = 1;
 
         this.recognition.onstart = () => {
+          this.solicitandoEscucha.set(false);
+          if (!this.isModalOpen()) {
+            this.recognition.abort();
+            return;
+          }
           this.isListening.set(true);
           this.voiceState.set('listening');
           this.errorMessage.set(null);
@@ -113,7 +119,7 @@ export class VoiceAiService {
           // Se reconstruye desde el primer resultado para no perder fragmentos ya finalizados.
           let currentTranscript = '';
           for (let i = 0; i < event.results.length; i++) {
-            currentTranscript += event.results[i][0].transcript;
+            currentTranscript += ' ' + event.results[i][0].transcript.trim();
             if (event.results[i].isFinal && typeof event.results[i][0].confidence === 'number') {
               this.confianzaVoz = event.results[i][0].confidence;
             }
@@ -123,6 +129,8 @@ export class VoiceAiService {
         };
 
         this.recognition.onerror = (event: any) => {
+          this.solicitandoEscucha.set(false);
+          if (!this.isModalOpen()) return;
           console.warn('Speech recognition error:', event.error);
           this.isListening.set(false);
           this.voiceState.set('error');
@@ -146,6 +154,7 @@ export class VoiceAiService {
         };
 
         this.recognition.onend = () => {
+          this.solicitandoEscucha.set(false);
           this.isListening.set(false);
           const currentText = this.transcript().trim();
           if (currentText.length > 0 && this.voiceState() === 'listening') {
@@ -279,6 +288,7 @@ export class VoiceAiService {
   }
 
   startListening(): void {
+    if (this.solicitandoEscucha() || this.isListening()) return;
     if (!this.recognition) {
       this.errorMessage.set('El reconocimiento de voz no está disponible en este navegador. Escribe tu pedido abajo.');
       this.voiceState.set('error');
@@ -290,16 +300,13 @@ export class VoiceAiService {
     this.dudas.set([]);
     this.pedidoRegistrado.set(null);
     this.confianzaVoz = null;
+    this.solicitandoEscucha.set(true);
     try {
       this.recognition.start();
     } catch {
-      try {
-        this.recognition.stop();
-        setTimeout(() => this.recognition.start(), 200);
-      } catch (err: any) {
-        this.errorMessage.set('No se pudo activar el micrófono. Usa la opción de texto.');
-        this.voiceState.set('error');
-      }
+      this.solicitandoEscucha.set(false);
+      this.errorMessage.set('No se pudo activar el micrófono. Inténtalo otra vez o escribe tu pedido.');
+      this.voiceState.set('error');
     }
   }
 
@@ -383,11 +390,10 @@ export class VoiceAiService {
     let items = actual ? actual.items.map(i => ({ ...i })) : [];
     for (const nuevo of resultado.items) items = this.sumarItem(items, nuevo.producto, nuevo.cantidad);
 
-    const tipoEntrega: InterpretedOrder['tipoEntrega'] = lower.includes('mesa') ? 'salon'
-      : (lower.includes('llevar') || lower.includes('recojo') ? 'recojo' : (actual?.tipoEntrega ?? 'delivery'));
+    const entrega = interpretarEntrega(rawText);
     const jerga = [...new Set([...(actual?.modificadoresJerga ?? []), ...jergaDetectada])];
     const notas = [actual?.notasGenerales, notasGenerales.trim()].filter(Boolean).join(' ').trim();
-    this.actualizarPedido(items, { tipoEntrega, modificadoresJerga: jerga, notasGenerales: notas, avisos });
+    this.actualizarPedido(items, { ...entrega, modificadoresJerga: jerga, notasGenerales: notas, avisos });
 
     // Check for irrelevant or unsupported queries (e.g. pizza, burger, sushi, ceviche)
     const comidaAjena = ['hamburguesa', 'pizza', 'ceviche', 'sushi', 'taco', 'salchipapa', 'pollo a la brasa'];
@@ -395,7 +401,9 @@ export class VoiceAiService {
     const hayAlgo = resultado.items.length > 0 || resultado.dudas.length > 0;
 
     let resp: string;
-    if (!hayAlgo) {
+    if (!hayAlgo && entrega && items.length > 0) {
+      resp = 'Actualicé la modalidad de entrega. Revisa el resumen antes de confirmar.';
+    } else if (!hayAlgo) {
       resp = pideAjeno
         ? `En Chifa Wok nos especializamos en gastronomía fusión peruano-china al wok. No preparamos ${pideAjeno}, pero te recomiendo nuestro Arroz Chaufa Especial o el Tallarín Saltado de Lomo.`
         : avisos.length > 0
@@ -486,7 +494,7 @@ export class VoiceAiService {
 
   /** Tras registrar el pedido: muestra la confirmación y deja a Mei lista para otro pedido. */
   marcarRegistrado(codigo: string, total: number): void {
-    for (const id of this.sesionesDelPedido) this.metricasService.vincularPedido(id, codigo);
+    for (const sesion of this.sesionesDelPedido) this.metricasService.vincularPedido(sesion.id_sesion, codigo);
     this.sesionesDelPedido = [];
     this.interpretedOrder.set(null);
     this.dudas.set([]);
@@ -500,6 +508,26 @@ export class VoiceAiService {
 
   private tieneItems(): boolean {
     return (this.interpretedOrder()?.items.length ?? 0) > 0;
+  }
+
+  editarEntrega(cambios: Pick<Partial<InterpretedOrder>, 'tipoEntrega' | 'mesa' | 'direccion'>): void {
+    const pedido = this.interpretedOrder();
+    if (pedido) this.interpretedOrder.set({ ...pedido, ...cambios });
+  }
+
+  datosParaRegistrarPedido(order: InterpretedOrder) {
+    const sesiones = this.sesionesDelPedido;
+    const porVoz = sesiones.filter(s => s.duracion_segundos > 0);
+    return {
+      ubicacion: porVoz.length ? 'Web · Micrófono' : 'Web · Texto',
+      canal: porVoz.length ? 'Mei · Voz' : 'Mei · Texto',
+      duracionSegundos: porVoz.reduce((total, sesion) => total + sesion.duracion_segundos, 0),
+      confianza: porVoz.length ? porVoz.reduce((total, sesion) => total + sesion.confianza, 0) / porVoz.length : 0,
+      transcripcionUsuario: sesiones.slice().reverse().map(s => s.transcripcion_usuario).join('\n').slice(0, 2000),
+      respuestaMei: this.meiResponse().slice(0, 2000),
+      platosIdentificados: order.items.map(item => item.producto.nombre),
+      modificadoresJerga: order.modificadoresJerga
+    };
   }
 
   private sumarItem(items: InterpretedItem[], producto: Producto, cantidad: number): InterpretedItem[] {
@@ -581,7 +609,7 @@ export class VoiceAiService {
       estado: exitosa ? 'finalizada' : 'aclarando'
     };
     this.ultimaSesionId = sesion.id_sesion;
-    this.sesionesDelPedido.push(sesion.id_sesion);
+    this.sesionesDelPedido.push(sesion);
     this.metricasService.registrarSesion(sesion);
   }
 

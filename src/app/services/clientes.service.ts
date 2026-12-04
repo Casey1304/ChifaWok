@@ -1,7 +1,27 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, effect } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Cliente } from '../models/cliente.model';
 import { Usuario } from '../models/auth.model';
+import { ApiService, mensajeApi } from './api.service';
+import { AuthService } from './auth.service';
+
+interface ClienteApi {
+  idCliente: number;
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  email: string;
+  direccion: string;
+  distrito: string;
+  nivel: 'ORO_VIP' | 'FRECUENTE' | 'NUEVO';
+  pedidosTotales: number;
+  gastoTotal: string;
+  canalHabitual: 'VOICE_AI' | 'WEB' | 'APP';
+  platoFavorito: string | null;
+  ultimoPedido: string | null;
+  puntosDragon: number;
+  perfilVoz: Cliente['perfil_voz'] | null;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -10,6 +30,7 @@ export class ClientesService {
   private readonly CLIENTES_KEY = 'clientes';
   
   readonly clientes = signal<Cliente[]>([]);
+  readonly error = signal('');
 
   readonly totalClientes = computed(() => this.clientes().length);
   readonly clientesVIP = computed(() => this.clientes().filter(c => c.nivel === 'Oro VIP'));
@@ -30,11 +51,47 @@ export class ClientesService {
     return Math.round((totalGasto / totalPedidos) * 100) / 100;
   });
 
-  constructor(private storage: StorageService) {
-    this.loadClientes();
+  constructor(private storage: StorageService, private api: ApiService, private auth: AuthService) {
+    if (api.activa) {
+      effect(() => {
+        this.clientes.set([]);
+        if (this.auth.currentUser()?.rol === 'ADMIN') void this.loadClientes();
+      }, { allowSignalWrites: true });
+    } else {
+      void this.loadClientes();
+    }
   }
 
-  loadClientes(): void {
+  async loadClientes(): Promise<void> {
+    if (this.api.activa) {
+      const usuario = this.auth.currentUser();
+      if (usuario?.rol !== 'ADMIN') return;
+      this.error.set('');
+      try {
+        const lista = await this.api.request<ClienteApi[]>('GET', '/clientes');
+        if (this.auth.currentUser()?.token !== usuario.token) return;
+        this.clientes.set(lista.map(c => ({
+          id_cliente: c.idCliente,
+          nombre: c.nombre,
+          apellido: c.apellido,
+          telefono: c.telefono,
+          email: c.email,
+          direccion: c.direccion,
+          distrito: c.distrito,
+          nivel: ({ ORO_VIP: 'Oro VIP', FRECUENTE: 'Frecuente', NUEVO: 'Nuevo' } as const)[c.nivel],
+          pedidos_totales: c.pedidosTotales,
+          gasto_total: Number(c.gastoTotal),
+          canal_habitual: ({ VOICE_AI: 'Voice AI', WEB: 'Web', APP: 'App' } as const)[c.canalHabitual],
+          plato_favorito: c.platoFavorito ?? '',
+          ultimo_pedido: c.ultimoPedido ?? 'Sin pedidos recientes',
+          puntos_dragon: c.puntosDragon,
+          perfil_voz: c.perfilVoz ?? undefined
+        })));
+      } catch (error) {
+        if (this.auth.currentUser()?.token === usuario.token) this.error.set(mensajeApi(error));
+      }
+      return;
+    }
     const list = this.storage.get<Cliente[]>(this.CLIENTES_KEY, []);
     this.clientes.set(list);
   }
@@ -50,6 +107,7 @@ export class ClientesService {
    */
   idClienteDeUsuario(usuario: Usuario | null): number | null {
     if (!usuario || usuario.rol !== 'CLIENTE') return null;
+    if (!usuario.token.startsWith('mock-jwt-')) return usuario.idCliente ?? null;
     const email = usuario.email.trim().toLowerCase();
     const cliente = this.clientes().find(c => (c.email || '').toLowerCase() === email);
     return cliente ? cliente.id_cliente : usuario.id;

@@ -4,7 +4,7 @@
 
 ChifaWok es una aplicación web en Angular que permite a los comensales consultar la carta, armar su pedido en un carrito o **dictarlo por voz a Mei**, y seguir su estado. El personal (Chef / Administrador) recibe los pedidos en un monitor de cocina (KDS), cambia su estado y gestiona productos, clientes y métricas del asistente de voz.
 
-> **Avance académico.** Esta versión es un frontend demostrativo: funciona completamente en el navegador con datos guardados en `LocalStorage`. No incluye backend, base de datos ni motor de IA externo (ver [Estado del proyecto](#estado-del-proyecto)).
+> El entorno local conecta Angular con NestJS y PostgreSQL. La compilación estática conserva el modo demostración para alojamientos sin API.
 
 ---
 
@@ -30,14 +30,14 @@ ChifaWok es una aplicación web en Angular que permite a los comensales consulta
 
 **Contexto.** Chifa Wok es un restaurante de comida fusión peruano-china en Lima cuyas líneas telefónicas se saturan en horas punta. El proyecto propone automatizar la toma de pedidos mediante una plataforma web con un asistente conversacional de voz.
 
-**Objetivo académico de este avance.** Construir y demostrar el frontend del sistema:
+**Objetivo académico de este avance.** Construir y demostrar el flujo completo del sistema:
 
 - Carta digital con búsqueda y filtros, carrito y registro de pedidos.
 - Toma de pedidos por voz en español con la Web Speech API del navegador.
 - Panel administrativo para gestionar pedidos, productos, clientes y métricas de voz.
 - Control de acceso por rol (Comensal / Chef-Administrador).
 
-La arquitectura completa descrita en el documento del proyecto (API REST en Spring Boot, microservicio de IA en FastAPI/LangChain y PostgreSQL) corresponde a etapas posteriores y **no forma parte de este repositorio**.
+La aplicación usa Angular para la interfaz, NestJS para la API y Prisma para acceder a PostgreSQL. Mei interpreta pedidos contra la carta mediante reglas y un diccionario de sinónimos.
 
 ---
 
@@ -74,28 +74,17 @@ Tecnologías y versiones realmente utilizadas en este repositorio:
 
 ## Instalación y ejecución
 
-Los comandos funcionan en PowerShell (Windows), Git Bash, macOS y Linux.
+1. Prepara PostgreSQL, carga las migraciones y los datos de ejemplo, e inicia NestJS según el [README del backend](backend/README.md).
+2. Desde la raíz del proyecto, ejecuta:
 
-```bash
-# 1. Clonar el repositorio
-git clone https://github.com/Casey1304/ChifaWok.git
+   ```bash
+   npm ci
+   npm start
+   ```
 
-# 2. Entrar al proyecto y usar la rama de integración
-cd ChifaWok
-git switch dev
+3. Abre **http://localhost:4200** en el navegador. Angular envía las rutas `/api/v1` al backend de `127.0.0.1:3000` mediante el proxy de desarrollo. Swagger se sirve en **http://localhost:3000/api/v1/docs**.
 
-# 3. Instalar dependencias exactamente como en package-lock.json
-npm ci
-
-# 4. Iniciar el servidor de desarrollo
-npm start
-```
-
-5. Abrir **http://localhost:4200** en Chrome o Edge.
-
-- No se requieren variables de entorno ni archivos `.env`.
-- `npm start` escucha en `0.0.0.0:4200`, por lo que también se puede abrir desde otro dispositivo de la misma red (por IP). El micrófono solo funciona en `localhost` o en sitios `https`.
-- Si cambias a una rama antigua que todavía versionaba `node_modules`, vuelve a ejecutar `npm ci` al regresar.
+El navegador debe permitir acceso al micrófono en localhost o HTTPS. El pedido escrito también funciona sin permiso de micrófono.
 
 ---
 
@@ -128,7 +117,7 @@ Credenciales **públicas y exclusivas del entorno de demostración** (no son dat
 | Comensal VIP | `carlos.mendoza@email.pe` | `Comensal2025` |
 | Chef / Administrador | `gerencia@chifawok.pe` | `ChifaSabor2025` |
 
-También puedes crear una cuenta de comensal en **/registro**. Su contraseña se guarda como hash SHA-256 con sal y se verifica al iniciar sesión.
+También puedes crear una cuenta de comensal en **/registro**. En modo conectado, NestJS valida la cuenta en PostgreSQL y devuelve un token de sesión.
 
 ---
 
@@ -216,13 +205,13 @@ Si el micrófono está bloqueado, no hay voz o no hay conexión, Mei muestra el 
 8. En **Métricas & Voice AI**, muestra los indicadores calculados y la última sesión de voz. Cierra sesión.
 9. Vuelve a entrar como comensal: el pedido muestra su nuevo estado y los datos persisten tras recargar (F5).
 
-> El comensal y el administrador deben usar **el mismo navegador** en la demostración, porque los datos se guardan en el `LocalStorage` de ese navegador. Para empezar desde cero: botón **Modo Demo → Restaurar datos originales** (esquina inferior izquierda) o **Configuración → Reiniciar Todo**.
+> En modo conectado, el comensal y el chef pueden usar navegadores o perfiles distintos. El monitor de cocina consulta periódicamente los pedidos en PostgreSQL.
 
 ---
 
 ## Arquitectura y estructura
 
-Aplicación Angular 18 de una sola página con componentes *standalone*, estado reactivo con **Signals** y servicios que persisten en `LocalStorage`.
+Aplicación Angular 18 de una sola página con componentes *standalone*, estado reactivo con **Signals** y servicios conectados a la API REST durante el desarrollo.
 
 ```
 ChifaWok/
@@ -254,13 +243,13 @@ ChifaWok/
 | `/login`, `/registro` | Público | Acceso y registro |
 | `/admin/pedidos`, `/admin/productos`, `/admin/clientes`, `/admin/metricas`, `/admin/configuracion` | Solo administrador (`adminGuard`) | Panel administrativo |
 
-**Backend:** no existe en este repositorio. La pantalla de Configuración permite registrar la URL prevista y comprobar si responde, pero la aplicación no consume esa API.
+**Backend:** ver [NestJS y PostgreSQL](backend/README.md). La pantalla de Configuración comprueba la API y la base de datos.
 
 ---
 
 ## Almacenamiento local
 
-`StorageService` guarda todo en el `LocalStorage` del navegador con el prefijo `chifawok_`. En la primera visita carga datos de demostración: 11 platos, pedidos, 5 clientes, sesiones de voz y las 2 cuentas demo.
+El carrito y las preferencias de voz se conservan en el navegador. En modo conectado, la carta, las cuentas, los pedidos y las conversaciones confirmadas se guardan en PostgreSQL. En la demostración estática, los datos de ejemplo viven en el navegador.
 
 | Clave | Contenido |
 |---|---|
@@ -290,7 +279,7 @@ Consecuencias: los datos viven **solo en ese navegador y equipo**, no se compart
 
 | Tema | Situación |
 |---|---|
-| Backend y base de datos | No implementados. Todo es local al navegador; no es una base multiusuario. |
+| Backend y base de datos | API REST de NestJS con Prisma y PostgreSQL, conectada al frontend local. |
 | Seguridad | Autenticación demostrativa en el cliente: los tokens son simulados y quien controla el navegador puede leer o alterar los datos locales. El hash de contraseñas y la validación de rol al restaurar la sesión mitigan abusos simples, pero **no equivalen** a la seguridad de un servidor. |
 | Mei | Interpretación por reglas locales y similitud fonética, sin LLM: comprende pedidos de la carta, no conversación libre. Los umbrales están calibrados para la carta actual; si se agregan platos con nombres muy parecidos, conviene repetir la calibración (`npm test`). La captura de voz depende de Chrome/Edge e Internet. |
 | Dependencias | `npm audit` reporta vulnerabilidades en Angular ≤ 19.2.25 (8 en dependencias de producción) y en herramientas de compilación. La app no usa las funciones afectadas (i18n, SSR, `HttpClient`, `formatDate`, SVG o HTML dinámico). La corrección requiere migrar Angular a una versión mayor (tarea pendiente). |

@@ -54,6 +54,12 @@
             },
             "development": {
               "optimization": false,
+              "fileReplacements": [
+                {
+                  "replace": "src/app/api-mode.ts",
+                  "with": "src/app/api-mode.development.ts"
+                }
+              ],
               "extractLicenses": false,
               "sourceMap": true
             }
@@ -67,7 +73,8 @@
               "buildTarget": "chifawok:build:production"
             },
             "development": {
-              "buildTarget": "chifawok:build:development"
+              "buildTarget": "chifawok:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

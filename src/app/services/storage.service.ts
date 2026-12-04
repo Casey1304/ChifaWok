@@ -4,6 +4,10 @@ import { Pedido } from '../models/pedido.model';
 import { Cliente } from '../models/cliente.model';
 import { SesionVoz } from '../models/sesion-voz.model';
 import { Usuario } from '../models/auth.model';
+import { CATEGORIAS_CHIFA } from '../models/categoria.model';
+import { normalizarTexto } from '../utils/texto.util';
+import { API_BASE } from '../api-mode';
+import carta from '../../../backend/prisma/carta-ampliada.json';
 
 @Injectable({
   providedIn: 'root'
@@ -51,6 +55,36 @@ export class StorageService {
       this.seedUsuarios();
       this.set('seeded', true);
     }
+    if (!API_BASE && !this.get('carta_ampliada', false)) {
+      this.ampliarCarta();
+    }
+  }
+
+  private ampliarCarta(): void {
+    const productos = this.get<Producto[]>('productos', []);
+    const existentes = new Set(productos.map(p => `${p.id_categoria}:${normalizarTexto(p.nombre)}`));
+    const categorias = new Map(CATEGORIAS_CHIFA.map(c => [c.id_categoria, c.nombre]));
+    let siguienteId = productos.reduce((max, p) => Math.max(max, p.id_producto), 0);
+    const nuevos: Producto[] = carta.productos
+      .filter(p => !existentes.has(`${p.idCategoria}:${normalizarTexto(p.nombre)}`))
+      .map(p => ({
+        id_producto: ++siguienteId,
+        nombre: p.nombre,
+        descripcion: p.descripcion,
+        precio: p.precio,
+        stock: p.stock,
+        id_categoria: p.idCategoria,
+        categoria_nombre: categorias.get(p.idCategoria) ?? '',
+        disponible: true,
+        imagen: carta.imagenes[p.foto as keyof typeof carta.imagenes],
+        porciones: p.porciones,
+        sinonimos_voz: p.sinonimosVoz,
+        tiempo_preparacion_min: p.tiempoPreparacionMin,
+        ventas_mes: 0
+      }));
+
+    this.set('productos', [...productos, ...nuevos]);
+    this.set('carta_ampliada', true);
   }
 
   private seedProductos(): void {

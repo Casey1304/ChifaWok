@@ -10,6 +10,12 @@ import {
   PASSWORD_MIN_LENGTH
 } from '../models/auth.model';
 import { generarSal, hashPassword, verificarPassword } from '../utils/hash.util';
+import { ApiService, mensajeApi } from './api.service';
+
+interface SesionApi {
+  accessToken: string;
+  usuario: Omit<Usuario, 'token'>;
+}
 
 interface CredencialLocal {
   sal: string;
@@ -36,7 +42,8 @@ export class AuthService {
 
   constructor(
     private storage: StorageService,
-    private router: Router
+    private router: Router,
+    private api: ApiService
   ) {
     this.restaurarSesion();
   }
@@ -45,6 +52,10 @@ export class AuthService {
     const email = (credentials.email || '').trim().toLowerCase();
     const password = credentials.password || '';
     const recordar = credentials.recordar !== false;
+
+    if (this.api.activa) {
+      return this.iniciarSesionApi('/auth/login', { email, password }, recordar);
+    }
 
     // Cuenta demo: Chef / Administrador
     if (email === DEMO_CREDENCIALES.ADMIN.email) {
@@ -97,6 +108,9 @@ export class AuthService {
   }
 
   async registro(req: RegistroRequest): Promise<{ success: boolean; message: string; user?: Usuario }> {
+    if (this.api.activa) {
+      return this.iniciarSesionApi('/auth/registro', req, true);
+    }
     const email = req.email.trim().toLowerCase();
     const usuarios = this.storage.get<Usuario[]>('usuarios', []);
     const reservado = email === DEMO_CREDENCIALES.ADMIN.email || email === DEMO_CREDENCIALES.CLIENTE.email;
@@ -194,11 +208,32 @@ export class AuthService {
    */
   private esUsuarioValido(u: Usuario | null): u is Usuario {
     if (!u || typeof u.email !== 'string' || typeof u.token !== 'string') return false;
+    if (this.api.activa) {
+      const partes = u.token.split('.');
+      if (partes.length !== 3 || (u.rol !== 'ADMIN' && u.rol !== 'CLIENTE')) return false;
+      try {
+        const payload = JSON.parse(atob(partes[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return payload.exp * 1000 > Date.now() && payload.sub === u.id && payload.rol === u.rol;
+      } catch {
+        return false;
+      }
+    }
     const email = u.email.toLowerCase();
     if (u.rol === 'ADMIN') return email === DEMO_CREDENCIALES.ADMIN.email;
     if (u.rol !== 'CLIENTE') return false;
     if (email === DEMO_CREDENCIALES.ADMIN.email) return false;
     if (email === DEMO_CREDENCIALES.CLIENTE.email) return true;
     return this.storage.get<Usuario[]>('usuarios', []).some(r => r.email.toLowerCase() === email && r.rol === 'CLIENTE');
+  }
+
+  private async iniciarSesionApi(path: string, datos: object, recordar: boolean) {
+    try {
+      const sesion = await this.api.request<SesionApi>('POST', path, datos);
+      const user: Usuario = { ...sesion.usuario, token: sesion.accessToken };
+      this.setUserSession(user, recordar);
+      return { success: true, message: `Te damos la bienvenida, ${user.nombre}.`, user };
+    } catch (error) {
+      return { success: false, message: mensajeApi(error) };
+    }
   }
 }
