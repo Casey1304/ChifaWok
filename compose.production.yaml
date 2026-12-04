@@ -35,6 +35,7 @@ services:
       CHIFAWOK_ADMIN_EMAIL: ${CHIFAWOK_ADMIN_EMAIL:-}
       CHIFAWOK_ADMIN_PASSWORD: ${CHIFAWOK_ADMIN_PASSWORD:-}
       CHIFAWOK_SEED_PEDIDOS: ${CHIFAWOK_SEED_PEDIDOS:-0}
+      CHIFAWOK_SEED_VOZ: ${CHIFAWOK_SEED_VOZ:-0}
     depends_on:
       db:
         condition: service_healthy
