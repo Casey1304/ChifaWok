@@ -1,0 +1,84 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    init: true
+    ports:
+      - '${PEDIDOS_BIND_ADDRESS:-127.0.0.1}:18081:3000'
+    mem_limit: 384m
+    environment:
+      DATABASE_URL: postgresql://chifawok:${PEDIDOS_DB_PASSWORD:?configura PEDIDOS_DB_PASSWORD}@db:5432/chifawok_pedidos_nube?schema=public
+      JWT_SECRET: ${PEDIDOS_JWT_SECRET:?configura PEDIDOS_JWT_SECRET}
+      TZ: America/Lima
+      NODE_OPTIONS: --max-old-space-size=256
+    depends_on:
+      respaldo:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3000/api/v1/health").then(r=>r.json()).then(b=>{if(b.database!=="up")process.exit(1)}).catch(()=>process.exit(1))']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  migraciones:
+    build:
+      context: .
+      target: ops
+    restart: 'no'
+    command: [sh, -ec, 'npm run prisma:migrate:deploy && npm run seed:produccion && ./node_modules/.bin/ts-node prisma/seed-pedidos-local.ts']
+    environment:
+      DATABASE_URL: postgresql://chifawok:${PEDIDOS_DB_PASSWORD:?configura PEDIDOS_DB_PASSWORD}@db:5432/chifawok_pedidos_nube?schema=public
+      CHIFAWOK_ADMIN_EMAIL: gerencia@chifawok.pe
+      CHIFAWOK_ADMIN_PASSWORD: ${PEDIDOS_ADMIN_PASSWORD:?configura PEDIDOS_ADMIN_PASSWORD}
+      TZ: America/Lima
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      POSTGRES_USER: chifawok
+      POSTGRES_DB: chifawok_pedidos_nube
+      POSTGRES_PASSWORD: ${PEDIDOS_DB_PASSWORD:?configura PEDIDOS_DB_PASSWORD}
+    volumes:
+      - chifawok_pedidos_nube_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'chifawok', '-d', 'chifawok_pedidos_nube']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  respaldo:
+    image: postgres:16-alpine
+    restart: 'no'
+    depends_on:
+      migraciones:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGUSER: chifawok
+      PGDATABASE: chifawok_pedidos_nube
+      PGPASSWORD: ${PEDIDOS_DB_PASSWORD:?configura PEDIDOS_DB_PASSWORD}
+    volumes:
+      - /mnt/backups/databases/chifawok-pedidos-nube:/respaldo
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        archivo="/respaldo/pedidos-$$(date -u +%Y%m%dT%H%M%SZ).dump"
+        temporal="$$(mktemp /respaldo/.pedidos-XXXXXX)"
+        trap 'rm -f "$$temporal"' EXIT
+        pg_dump --format=custom --no-owner --no-acl --file="$$temporal"
+        pg_restore --list "$$temporal" >/dev/null
+        mv -n "$$temporal" "$$archivo"
+        echo "Respaldo verificado: $$archivo"
+
+volumes:
+  chifawok_pedidos_nube_postgres:
