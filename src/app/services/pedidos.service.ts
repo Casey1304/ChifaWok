@@ -6,6 +6,7 @@ import { PedidoApi, pedidoDesdeApi } from '../models/api.model';
 import { ApiService, mensajeApi } from './api.service';
 import { AuthService } from './auth.service';
 import { ProductosService } from './productos.service';
+import { API_BASE } from '../api-mode';
 
 @Injectable({
   providedIn: 'root'
@@ -63,10 +64,17 @@ export class PedidosService {
         this.error.set('');
         if (!usuario) return;
         void this.loadPedidos();
+        const eventos = new EventSource(`${API_BASE}/eventos-pedidos`);
+        eventos.onmessage = evento => {
+          if (evento.data === 'actualizar') void this.loadPedidos();
+        };
         const timer = setInterval(() => {
           if (document.visibilityState === 'visible') void this.loadPedidos();
         }, 10000);
-        onCleanup(() => clearInterval(timer));
+        onCleanup(() => {
+          eventos.close();
+          clearInterval(timer);
+        });
       }, { allowSignalWrites: true });
       return;
     }

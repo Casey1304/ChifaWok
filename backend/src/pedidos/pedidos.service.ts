@@ -5,6 +5,7 @@ import { CrearPedidoDto } from './dto/crear-pedido.dto';
 import { ActualizarEstadoPedidoDto } from './dto/actualizar-estado-pedido.dto';
 import { FiltroPedidoDto } from './dto/filtro-pedido.dto';
 import { datosSesionVoz } from '../sesiones-voz/datos-sesion-voz';
+import { PedidosEventosService } from './pedidos-eventos.service';
 
 /** Tasa del IGV en Peru. */
 const TASA_IGV = 0.18;
@@ -29,7 +30,10 @@ const INCLUDE_PEDIDO = {
 
 @Injectable()
 export class PedidosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventos: PedidosEventosService,
+  ) {}
 
   async findAll(filtro: FiltroPedidoDto = {}) {
     const where: Prisma.PedidoWhereInput = {};
@@ -97,7 +101,7 @@ export class PedidosService {
    * Si cualquier paso falla, Prisma revierte todo (atomicidad real de base de datos).
    */
   async create(dto: CrearPedidoDto) {
-    return this.prisma.$transaction(async (tx) => {
+    const pedidoCreado = await this.prisma.$transaction(async (tx) => {
       const cliente = await tx.cliente.findUnique({ where: { idCliente: dto.idCliente } });
       if (!cliente) throw new NotFoundException(`Cliente ${dto.idCliente} no encontrado.`);
       const clienteNombre = `${cliente.nombre} ${cliente.apellido}`.trim();
@@ -223,6 +227,8 @@ export class PedidosService {
 
       return pedido;
     });
+    this.eventos.avisar();
+    return pedidoCreado;
   }
 
   async actualizarEstado(id: number, dto: ActualizarEstadoPedidoDto) {
@@ -234,7 +240,7 @@ export class PedidosService {
       notas = notas ? `${notas} | Cancelado: ${motivo}` : `Cancelado: ${motivo}`;
     }
 
-    return this.prisma.pedido.update({
+    const actualizado = await this.prisma.pedido.update({
       where: { idPedido: id },
       data: {
         estado: dto.estado,
@@ -243,5 +249,7 @@ export class PedidosService {
       },
       include: INCLUDE_PEDIDO,
     });
+    this.eventos.avisar();
+    return actualizado;
   }
 }
