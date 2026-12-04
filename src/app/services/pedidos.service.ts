@@ -38,15 +38,17 @@ export class PedidosService {
     this.pedidos().filter(p => p.estado === 'cancelado')
   );
 
-  readonly totalVentasDia = computed(() => 
-    this.pedidos()
-      .filter(p => p.estado !== 'cancelado')
-      .reduce((sum, p) => sum + p.total, 0)
-  );
+  readonly totalVentasDia = computed(() => {
+    const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Lima' });
+    return this.pedidos()
+      .filter(p => p.fecha_pedido === hoy && p.estado !== 'cancelado')
+      .reduce((sum, p) => sum + p.total, 0);
+  });
 
-  readonly totalPedidosDia = computed(() => 
-    this.pedidos().filter(p => p.estado !== 'cancelado').length
-  );
+  readonly totalPedidosDia = computed(() => {
+    const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Lima' });
+    return this.pedidos().filter(p => p.fecha_pedido === hoy && p.estado !== 'cancelado').length;
+  });
 
   constructor(
     private storage: StorageService,
